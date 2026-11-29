@@ -130,16 +130,20 @@ PDF: A5, 본문 10.5pt Pretendard. 글꼴이 파일에 들어가므로 어느 �
 
 ## 웹에 올리기 (Vercel)
 
+리더는 별도 GitHub 저장소 `jangwonboo/visual_ebook`(비공개)에 올라가 있고, Vercel 프로젝트 `markdown-reader`가 그 저장소의 `main`에 연결되어 있습니다. `main`에 push하면 Vercel이 자동으로 운영 배포합니다.
+
+작업은 `ebook_capture` 저장소의 `reader/` 폴더에서 하고, 올릴 때 이 폴더만 떼어 보냅니다(저장소 최상위에서 실행).
+
 ```
-python reader/deploy.py            # 운영 주소로 배포
-python reader/deploy.py --preview  # 미리보기 배포
+git subtree push --prefix reader reader main
 ```
 
-- 앱 파일 11개만 올립니다(`deploy.py`의 `APP_FILES`). 임시 폴더에 그 파일만 복사해 거기서 배포하므로 서재의 책, 주석 파일, `config.local.js`는 올라갈 수 없습니다
-- 올린 뒤 배포의 파일 목록을 다시 읽어 허용 목록과 비교하고, 다른 파일이 있으면 그 배포를 지웁니다
-- `reader` 폴더에서 `vercel deploy`를 직접 실행하지 마세요. `.vercelignore`가 책 폴더를 막지 못한 적이 있습니다(2026-11-29)
-- 처음 한 번: `vercel login`, `reader` 폴더에서 `vercel link`
+- `reader`는 `https://github.com/jangwonboo/visual_ebook.git`을 가리키는 원격 이름입니다. 없으면 `git remote add reader <주소>`로 만듭니다
+- 저장소에 커밋된 파일만 배포됩니다. 서재의 책, 주석 파일, `config.local.js`는 `reader/.gitignore`로 git에서 빠져 있어 올라갈 수 없습니다. 문서·스크립트·테스트는 `.vercelignore`로 배포에서 뺍니다
 - 배포본에는 책이 없습니다. PC의 Chrome에서는 "서재 폴더 연결"이나 "폴더 열기"로 PC의 책을 읽습니다. 책을 서버에 두려면 접근 보호가 먼저 필요합니다([KINDLE.md](KINDLE.md) §4.1)
+- 배포본에는 개인 기본값도 없습니다. To Kindle·To Google Drive 설정은 그 브라우저의 설정 창에 한 번 넣습니다
+
+git을 거치지 않고 지금 폴더 상태를 바로 올리려면 `python reader/deploy.py`(운영) 또는 `python reader/deploy.py --preview`를 씁니다. 허용한 앱 파일만 임시 폴더에 복사해 올리고, 올린 뒤 파일 목록을 다시 읽어 다른 파일이 있으면 그 배포를 지웁니다. `reader` 폴더에서 `vercel deploy`를 직접 실행하지는 마세요. `.vercelignore`가 책 폴더를 막지 못한 적이 있습니다(2026-11-29).
 
 ## 파일
 

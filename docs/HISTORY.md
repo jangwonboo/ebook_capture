@@ -237,3 +237,9 @@ python -m ebook_capture run --config default_config.jsonc --reader kindle_app --
 - 재확인(2026-11-29): "바로 보내기가 안 되고 창이 뜬다"는 보고. 리더를 `file://`로 열고 있었고, 그 화면에서는 Google 로그인이 안 돼 예전 방식으로 넘어간 것이었다. `http://localhost:8765`에서는 바로 보내기가 켜지고, 로그인 창이 올바른 클라이언트 ID·권한으로 열리며, Google이 그 요청을 받아들인다(등록하지 않은 주소는 `origin_mismatch`). API 주소와 CORS도 확인했다. 배포 주소는 `markdown-reader-ashen.vercel.app`만 등록되어 있다.
   - 파일로 연 화면에서 누르면 이유를 알리는 대화상자를 띄우고, 로컬 서버가 켜져 있으면 localhost로 옮겨 가게 했다. 더블클릭용 `reader/start.bat`을 추가했다.
   - 긴 알림은 글자 수에 맞춰 더 오래(최대 10초) 보이게 했다. 2.2초로는 오류 문구를 읽을 수 없었다.
+
+## 2026-11-29 리더 전용 저장소와 Vercel 자동 배포
+
+- 비공개 저장소 `jangwonboo/visual_ebook`을 만들고 `reader/` 폴더만 `git subtree`로 올렸다(리더 커밋 이력 포함). 올리기 전에 이력의 모든 파일을 훑어 메일 주소·Drive 폴더·클라이언트 ID·책 파일이 들어간 적이 없음을 확인했다.
+- 책과 `config.local.js`를 막는 규칙이 상위 `.gitignore`에만 있어서, 새 저장소에서도 지켜지도록 `reader/.gitignore`에 넣었다.
+- Vercel 프로젝트 `markdown-reader`를 이 저장소의 `main`에 연결했다. 이후 `git subtree push --prefix reader reader main`이 곧 배포다.

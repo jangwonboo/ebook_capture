@@ -328,6 +328,19 @@ body.editing #notes-toggle, body.editing #bookmark-button { opacity:.5; }
   * { transition:none !important; }
 }
 
+/* Math in the reading view: the TeX source stays in the text (hidden once drawn) and the drawing sits beside it. */
+.tex { white-space:nowrap; }
+.tex.done .tex-src { font-size:0; }
+/* (.content img is a block picture; a formula is a piece of the line) */
+.content img.tex-img { display:inline-block; margin:0; max-width:none; max-height:none; object-fit:fill; background:none; }
+.tex-display { display:block; margin:.7em 0; text-align:center; white-space:normal; }
+.content .tex-display img.tex-img { max-width:100%; }
+body.night .content img.tex-img { filter:invert(.92) hue-rotate(180deg); }
+.tex:has(mark.hl-yellow) { background:var(--hl-yellow); } .tex:has(mark.hl-green) { background:var(--hl-green); }
+.tex:has(mark.hl-blue) { background:var(--hl-blue); } .tex:has(mark.hl-pink) { background:var(--hl-pink); }
+.tex:has(mark.hl-none) { border-bottom:2px solid var(--green); }
+.tex:has(mark.hl) { border-radius:2px; }
+
 /* Export menu */
 .menu-wrap { position:relative; flex:none; }
 .menu { position:absolute; right:0; top:calc(100% + 6px); z-index:30; display:flex; flex-direction:column; min-width:250px; padding:5px; border:1px solid var(--line); border-radius:9px; background:var(--surface); box-shadow:0 10px 28px rgba(0,0,0,.18); }
@@ -338,6 +351,7 @@ body.editing #notes-toggle, body.editing #bookmark-button { opacity:.5; }
 .menu button:hover, .menu button:focus-visible { background:var(--green-soft); outline:0; }
 .menu button:disabled { opacity:.5; }
 .menu button.minor { padding:7px 10px; color:var(--muted); font-size:12px; }
+.menu-last { margin:4px 0 0; padding:8px 10px 4px; border-top:1px solid var(--line); max-width:300px; color:var(--ink); font-size:12px; line-height:1.5; white-space:normal; overflow-wrap:anywhere; }
 .menu button:not(.minor) + button.minor { margin-top:4px; padding-top:9px; border-top:1px solid var(--line); border-radius:0 0 6px 6px; }
 
 /* PDF export: the whole book is laid out in #print-root and only that is printed. */

@@ -343,10 +343,14 @@ if (typeof document !== 'undefined') (() => {
 
   function inline(value) {
     const math = [];
-    if (exportRender) {
+    {
       value = value.replace(MATH_RE, (match, display, text) => {
         if (match[0] === '`') return match;
-        math.push(exportRender.math(display !== undefined ? display : text, display !== undefined));
+        const tex = display !== undefined ? display : text; const block = display !== undefined;
+        // On screen the source stays in the page (math.js draws the formula next to it and hides the
+        // source), so the text of a block, and with it every annotation position, is what it always was.
+        math.push(exportRender ? exportRender.math(tex, block)
+          : `<span class="tex${block ? ' tex-display' : ''}" data-tex="${esc(tex.trim())}"${block ? ' data-display' : ''}><span class="tex-src">${esc(match)}</span></span>`);
         return `${math.length - 1}`;
       });
     }

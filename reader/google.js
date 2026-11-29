@@ -20,6 +20,12 @@ const YeobaekGoogle = (() => {
     mail: 'https://www.googleapis.com/auth/gmail.send',
   };
   const EPUB_TYPE = 'application/epub+zip';
+  // What each permission is called on Google's consent screen (English console), for error messages.
+  const LABELS = {
+    [SCOPES.mail]: 'Send email on your behalf',
+    [SCOPES.driveFile]: 'See, edit, create, and delete only the specific Google Drive files you use with this app',
+    [SCOPES.driveAll]: 'See, edit, create, and delete all of your Google Drive files',
+  };
 
   const settings = () => {
     const base = (window.YeobaekConfig && window.YeobaekConfig.google) || {};
@@ -60,7 +66,7 @@ const YeobaekGoogle = (() => {
         callback: (response) => {
           if (response.error || !response.access_token) { reject(new Error(response.error_description || response.error || '로그인이 취소되었습니다.')); return; }
           const granted = String(response.scope || '').split(' ');
-          if (response.scope && !granted.includes(scope)) { reject(new Error('필요한 권한을 허용하지 않았습니다.')); return; }
+          if (response.scope && !granted.includes(scope)) { reject(new Error(`동의 화면에서 ‘${LABELS[scope] || '요청한 권한'}’ 상자를 체크하지 않았습니다. 다시 누르고, 상자를 체크한 뒤 Continue를 누르세요.`)); return; }
           tokens.set(scope, { value: response.access_token, expires: Date.now() + (Number(response.expires_in) || 3600) * 1000 });
           resolve(response.access_token);
         },
@@ -73,12 +79,27 @@ const YeobaekGoogle = (() => {
   }
 
   async function call(url, init, accessToken) {
-    const res = await fetch(url, { ...init, headers: { ...(init && init.headers), Authorization: `Bearer ${accessToken}` } });
+    let res;
+    try { res = await fetch(url, { ...init, headers: { ...(init && init.headers), Authorization: `Bearer ${accessToken}` } }); } catch (cause) {
+      // The browser got no readable answer: offline, cut off, or a reply without the header that lets a page read it.
+      const error = new Error('응답을 받지 못했습니다(연결이 끊겼거나 브라우저가 응답을 막음).');
+      error.network = true; error.cause = cause;
+      throw error;
+    }
     let body = null;
     try { body = await res.json(); } catch { /* empty or non-JSON body */ }
     if (!res.ok) {
-      const error = new Error((body && body.error && body.error.message) || `Google API ${res.status}`);
-      error.status = res.status;
+      const detail = (body && body.error) || {};
+      const raw = detail.message || `Google API ${res.status}`;
+      const reason = (detail.errors && detail.errors[0] && detail.errors[0].reason) || detail.status || '';
+      const service = /gmail/i.test(url) ? 'Gmail API' : 'Google Drive API';
+      let message = raw;
+      // The usual set-up gaps, said in a way that tells what to do.
+      if (/has not been used in project|is disabled|accessNotConfigured|SERVICE_DISABLED/i.test(`${raw} ${reason}`)) message = `Google Cloud 프로젝트에서 ${service}가 꺼져 있습니다. 콘솔의 APIs & Services → Library에서 ${service}를 Enable 하고 몇 분 뒤 다시 누르세요.`;
+      else if (res.status === 401) { tokens.clear(); message = 'Google 로그인이 만료되었습니다. 다시 누르세요.'; }
+      else if (/insufficient.*(scope|permission)|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i.test(`${raw} ${reason}`)) { tokens.clear(); message = `${service} 권한이 없습니다. 다시 누르고 동의 화면의 권한 상자를 체크하세요.`; }
+      const error = new Error(message);
+      error.status = res.status; error.raw = raw; error.reason = reason;
       throw error;
     }
     return body || {};
@@ -160,10 +181,52 @@ const YeobaekGoogle = (() => {
       '',
     ].join('\r\n')], { type: 'message/rfc822' });
   }
-  /** Sends one file as an attachment from the signed-in Gmail account. */
+  const GMAIL_SEND = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
+  const GMAIL_UPLOAD = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media';
+  const RELAY = '/api/gmail-send'; // serve.py passes the message on to Gmail's upload address
+  async function base64Url(blob) {
+    const bytes = new Uint8Array(await blob.arrayBuffer()); const parts = [];
+    for (let i = 0; i < bytes.length; i += 0x6000) parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + 0x6000)));
+    return btoa(parts.join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  const tooLarge = (error) => error.status === 413 || /too large|exceeds|payload size|request entity/i.test(`${error.raw || ''} ${error.message}`);
+  /**
+   * Sends one file as an attachment from the signed-in Gmail account.
+   *  1. Gmail's ordinary send address. A page can read its errors, so set-up problems are named.
+   *  2. If the message is too big for it: the local server (serve.py) hands it to Gmail's upload address.
+   *  3. Without the local server: the upload address directly. Its error replies cannot be read by a
+   *     page, so a failure there is reported as "unknown" and the user is pointed at the Sent folder.
+   * Returns Gmail's reply plus `via`.
+   */
   async function gmailSend({ accessToken, ...mail }) {
     const message = await mimeMessage(mail);
-    return call('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', { method: 'POST', headers: { 'Content-Type': 'message/rfc822' }, body: message }, accessToken);
+    try {
+      const sent = await call(GMAIL_SEND, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ raw: await base64Url(message) }) }, accessToken);
+      return { ...sent, via: 'send' };
+    } catch (error) {
+      if (!tooLarge(error) && !error.network) throw error;
+    }
+    let relay = null;
+    try { relay = await fetch(RELAY, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'message/rfc822' }, body: message }); } catch { /* no local server here */ }
+    if (relay && relay.status !== 404 && relay.status !== 405) {
+      let body = null;
+      try { body = await relay.json(); } catch { /* not JSON */ }
+      if (relay.ok) return { ...(body || {}), via: 'relay' };
+      const error = new Error((body && body.error && (body.error.message || body.error)) || `Gmail ${relay.status}`);
+      error.status = relay.status;
+      throw error;
+    }
+    try {
+      const sent = await call(GMAIL_UPLOAD, { method: 'POST', headers: { 'Content-Type': 'message/rfc822' }, body: message }, accessToken);
+      return { ...sent, via: 'upload' };
+    } catch (error) {
+      if (error.network) {
+        const unknown = new Error(`첨부가 커서(${(message.size / 1048576).toFixed(1)}MB) Gmail의 대용량 주소로 보냈지만 결과를 확인할 수 없습니다. Gmail 보낸편지함에 있으면 나간 것입니다. 없으면 start.bat으로 연 http://localhost:8765 에서 보내세요.`);
+        unknown.uncertain = true;
+        throw unknown;
+      }
+      throw error;
+    }
   }
 
   if (available()) load().catch(() => { /* reported when a send is tried */ });

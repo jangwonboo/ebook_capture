@@ -243,3 +243,13 @@ python -m ebook_capture run --config default_config.jsonc --reader kindle_app --
 - 비공개 저장소 `jangwonboo/visual_ebook`을 만들고 `reader/` 폴더만 `git subtree`로 올렸다(리더 커밋 이력 포함). 올리기 전에 이력의 모든 파일을 훑어 메일 주소·Drive 폴더·클라이언트 ID·책 파일이 들어간 적이 없음을 확인했다.
 - 책과 `config.local.js`를 막는 규칙이 상위 `.gitignore`에만 있어서, 새 저장소에서도 지켜지도록 `reader/.gitignore`에 넣었다.
 - Vercel 프로젝트 `markdown-reader`를 이 저장소의 `main`에 연결했다. 이후 `git subtree push --prefix reader reader main`이 곧 배포다.
+
+## 2026-11-29 Gmail 전송 경로 수정, 읽기 화면 수식
+
+- To Kindle이 "Failed to fetch"로 실패. Gmail의 대용량 업로드 주소는 오류 응답에 CORS 헤더를 붙이지 않아(같은 요청을 curl로 보내 확인: 사전 요청에는 있고 실제 응답에는 없음), Google이 무엇을 돌려주든 브라우저에는 연결 실패로만 보인다. 일반 전송 주소는 헤더를 붙인다.
+  - 일반 주소로 먼저 보내고, 크기로 거절되면 로컬 서버가 대용량 주소로 전달하게 했다(`serve.py`의 `/api/gmail-send`). 7MB 메일을 가짜 토큰으로 전달해 Gmail의 401이 그대로 돌아오는 것을 확인.
+  - Kindle용 EPUB에서 글꼴 파일을 뺐다(비트겐슈타인 5.0MB → 3.0MB).
+  - 시스템 Python 3.14는 사내 프록시 인증서에서 `CERTIFICATE_VERIFY_FAILED`(Basic Constraints not critical)가 난다. 3.13에서 켜진 엄격 검사만 끄니 접속된다.
+  - 시험 중 포트 8765의 프로세스를 정리하다 사용자가 띄워 둔 로컬 서버를 종료시켰다. 새 코드로 다시 띄워 두었다.
+- 읽기 화면에서 수식을 그린다(`reader/math.js`). 원문 글자를 숨긴 채 남겨 주석 위치가 변하지 않게 했다. 머신러닝 입문 4장 270개 확인.
+- 싸움의교양의 `$m_{ax}$`·`$min$`은 수식이 아니라 OCR이 "max"·"min"을 잘못 읽은 것이다.

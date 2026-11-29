@@ -11,7 +11,14 @@
 const YeobaekExport = (() => {
   const reader = typeof Yeobaek !== 'undefined' && Yeobaek.reader;
   if (!reader || typeof YeobaekEpub === 'undefined' || !YeobaekEpub) return null;
-  const { state, esc, notify, handles, store } = reader;
+  const { state, esc, handles, store } = reader;
+  // A notice disappears after a few seconds; the last one also stays at the bottom of the Export menu.
+  const notify = (message) => {
+    reader.notify(message);
+    const last = $('#export-last');
+    if (last) { last.textContent = `${new Date().toTimeString().slice(0, 5)} ${message}`; last.hidden = false; }
+    try { console.info('[Export]', message); } catch { /* no console */ }
+  };
   const $ = (selector) => document.querySelector(selector);
   const ui = {
     button: $('#export-button'), menu: $('#export-menu'), driveNote: $('#export-drive-note'), notesToggle: $('[data-export="notes-toggle"]'),
@@ -162,33 +169,37 @@ reader 폴더의 start.bat을 실행하면 서버가 켜지고 localhost 화면�
     ui.kindleNote.textContent = k.method !== 'email' ? 'EPUB을 내려받고 Send to Kindle 열기'
       : direct() ? `${k.receiver}로 EPUB을 바로 보내기` : `EPUB을 내려받고 ${k.receiver}로 보낼 메일 열기${directBlocked() ? ' · 바로 보내기는 localhost:8765에서' : ''}`;
   }
+  // Send to Kindle drops embedded fonts on conversion, so the copy for the Kindle leaves them out (3MB less to mail).
+  const KINDLE_EPUB = { fonts: false };
   /** Mails the EPUB to the Kindle address through Gmail, with no window to fill in. */
   async function mailToKindle(k) {
     let accessToken;
     try { accessToken = await G.token(G.SCOPES.mail, k.sender); } catch (error) { notify(`Google 로그인: ${error.message}`); return { error: error.message }; }
-    const result = await YeobaekEpub.build();
+    const result = await YeobaekEpub.build(KINDLE_EPUB);
     if (!result || !result.blob) return result;
     if (result.bytes > GMAIL_LIMIT) {
       YeobaekEpub.download(result.blob, result.name);
       notify(`${result.name}은 ${(result.bytes / 1048576).toFixed(0)}MB라 Gmail 첨부 한도(25MB)를 넘어 내려받았습니다. To Kindle 설정에서 ‘Send to Kindle 웹’으로 바꾸세요.`);
       return { ...result, sent: false };
     }
+    let sent = null;
     try {
-      await G.gmailSend({ accessToken, from: k.sender, to: k.receiver, subject: state.book.title, text: `${state.book.title} (Markdown Reader)`, blob: result.blob, name: result.name });
+      sent = await G.gmailSend({ accessToken, from: k.sender, to: k.receiver, subject: state.book.title, text: `${state.book.title} (Markdown Reader)`, blob: result.blob, name: result.name });
     } catch (error) {
+      if (error.uncertain) { notify(error.message); return { ...result, sent: null, error: error.message }; }
       YeobaekEpub.download(result.blob, result.name);
       notify(`메일을 보내지 못해 ${result.name}을 내려받았습니다: ${error.message}`);
       return { ...result, sent: false, error: error.message };
     }
-    notify(`${k.receiver}로 ${result.name}을 보냈습니다 (${result.summary}). Kindle에 나타나기까지 몇 분 걸립니다.`);
-    return { ...result, sent: true, method: 'gmail-api' };
+    notify(`Gmail이 ${k.receiver}로 ${result.name}을 보냈습니다 (${result.summary}). Gmail 보낸편지함에 있습니다. Kindle에 몇 분 안에 안 나타나면 Amazon의 승인된 발신 주소 목록에 보내는 주소가 있는지, Amazon이 보낸 오류 메일이 있는지 보세요.`);
+    return { ...result, sent: true, method: 'gmail-api', messageId: sent && sent.id, via: sent && sent.via };
   }
   async function toKindle() {
     const k = kindleSettings(); const byMail = k.method === 'email';
     if (byMail && direct()) return mailToKindle(k);
     if (byMail && directBlocked() && (await offerLocal('Kindle')) !== 'window') return null;
     const opened = openTab(byMail ? gmailCompose(k, state.book.title) : KINDLE_URL);
-    const result = await YeobaekEpub.build();
+    const result = await YeobaekEpub.build(KINDLE_EPUB);
     if (!result || !result.blob) return result;
     YeobaekEpub.download(result.blob, result.name);
     const where = byMail ? 'Gmail 작성 창' : 'Send to Kindle 창';

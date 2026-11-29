@@ -165,7 +165,7 @@ img.math { border: 0; margin: 0; }
 
   /* ---------- Export ---------- */
 
-  async function buildEpub() {
+  async function buildEpub({ fonts: withFonts = true } = {}) {
     const book = state.book;
     if (!book) return;
     const ids = new Map(book.nodes.map((n, k) => [n.id, `h${k + 1}`]));
@@ -189,10 +189,10 @@ img.math { border: 0; margin: 0; }
     };
     book.pages.forEach((p, index) => reader.exportPage(index, collect));
 
-    notify('EPUB 준비 중: 라이브러리와 글꼴을 불러옵니다.');
+    notify(withFonts ? 'EPUB 준비 중: 라이브러리와 글꼴을 불러옵니다.' : 'EPUB 준비 중입니다.');
     const [JSZip, fonts] = await Promise.all([
       loadScript(JSZIP_URL).then(() => window.JSZip),
-      Promise.all(FONTS.map((f) => fontBytes(f.file))),
+      withFonts ? Promise.all(FONTS.map((f) => fontBytes(f.file))) : [],
     ]);
 
     // Math → SVG files. Identical formulas share one file.
@@ -228,8 +228,9 @@ img.math { border: 0; margin: 0; }
     zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
     zip.file('META-INF/container.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">\n' +
       '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>\n</container>\n');
-    zip.file('OEBPS/styles/book.css', CSS);
-    FONTS.forEach((f, k) => zip.file(`OEBPS/fonts/${f.file}`, fonts[k]));
+    // Without the font files the stylesheet still names Pretendard, so a copy installed on the device is used.
+    zip.file('OEBPS/styles/book.css', withFonts ? CSS : CSS.replace(/^@font-face[^\n]*\n/gm, ''));
+    if (withFonts) FONTS.forEach((f, k) => zip.file(`OEBPS/fonts/${f.file}`, fonts[k]));
     for (const item of images.values()) zip.file(`OEBPS/${item.path}`, item.data);
     svgs.forEach((s) => zip.file(`OEBPS/${s.path}`, s.data));
     const today = new Date().toISOString().slice(0, 10);
@@ -258,7 +259,7 @@ img.math { border: 0; margin: 0; }
       '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>',
       '<item id="css" href="styles/book.css" media-type="text/css"/>',
       '<item id="title" href="text/title.xhtml" media-type="application/xhtml+xml"/>',
-      ...FONTS.map((f, k) => `<item id="font${k + 1}" href="fonts/${f.file}" media-type="font/otf"/>`),
+      ...(withFonts ? FONTS.map((f, k) => `<item id="font${k + 1}" href="fonts/${f.file}" media-type="font/otf"/>`) : []),
       ...[...images.values()].map((item, k) => `<item id="img${k + 1}" href="${item.path}" media-type="${MEDIA[extOf(item.path)] || 'image/jpeg'}"/>`),
       ...svgs.map((s, k) => `<item id="m${k + 1}" href="${s.path}" media-type="image/svg+xml"/>`),
       ...chapters.map((c, k) => `<item id="c${k + 1}" href="text/${c.file}" media-type="application/xhtml+xml"/>`),
@@ -279,6 +280,7 @@ img.math { border: 0; margin: 0; }
     if (notes && (notes.marked || notes.boxes)) parts.push(`주석 ${notes.boxes}(형광펜 ${notes.marked})`);
     if (missing.size) parts.push(`못 찾은 그림 ${missing.size}`);
     if (failed) parts.push(`변환 못한 수식 ${failed}(원문으로 넣음)`);
+    if (!withFonts) parts.push('글꼴 제외');
     stats.notes = notes ? notes.boxes : 0; stats.highlights = notes ? notes.marked : 0;
     return { ...stats, blob, summary: `${(blob.size / 1048576).toFixed(1)}MB · ${parts.join(' · ')}` };
   }
@@ -293,11 +295,11 @@ img.math { border: 0; margin: 0; }
 
   let busy = false;
   /** Builds the EPUB once at a time; `null` when there is nothing to export or a build is running. */
-  async function build() {
+  async function build(options) {
     if (busy || !state.book) return null;
     if (document.body.classList.contains('editing')) { notify('편집을 끝낸 뒤 내보내세요.'); return null; }
     busy = true;
-    try { return await buildEpub(); } catch (error) {
+    try { return await buildEpub(options); } catch (error) {
       notify(`EPUB을 만들지 못했습니다: ${error.message || error}`); return { error: String(error.message || error) };
     } finally { busy = false; }
   }

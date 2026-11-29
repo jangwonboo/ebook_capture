@@ -21,7 +21,7 @@ from pathlib import Path
 
 READER = Path(__file__).resolve().parent
 APP_FILES = [
-    "index.html", "styles.css", "app.js", "notes.js", "editor.js", "epub.js", "google.js", "export.js", "library.js",
+    "index.html", "styles.css", "app.js", "notes.js", "editor.js", "epub.js", "math.js", "google.js", "export.js", "library.js",
     "config.example.js", "robots.txt", "vercel.json",
 ]
 VERCEL = "vercel.cmd" if os.name == "nt" else "vercel"

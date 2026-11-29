@@ -681,8 +681,13 @@ def rebuild_page_structure(page: dict[str, Any]) -> dict[str, Any]:
     chunks = page.get("blocks_raw") or []
     sections = chunks_to_sections(chunks)
     out = dict(page)
+    text = sections_to_text(sections)
+    if page.get("full_page_image"):
+        from core.page_layout import full_page_sections
+
+        sections = full_page_sections(sections, str(page["full_page_image"]), int(page.get("page", 0)))
     out["sections"] = sections
-    out["text"] = sections_to_text(sections)
+    out["text"] = text
     return out
 
 
@@ -711,16 +716,42 @@ def sections_to_text(sections: list[dict[str, str]]) -> str:
 
 
 def chunks_to_page_structure(
-    chunks: list[dict], page_num: int, assets_dir: Path | None = None
+    chunks: list[dict],
+    page_num: int,
+    assets_dir: Path | None = None,
+    *,
+    page_image: Any = None,
+    page_size: tuple[float, float] | None = None,
+    trim: Any = None,
 ) -> dict[str, Any]:
+    """Map chunks to the page structure. With ``page_image`` (PIL image or
+    path) a page that is mostly picture (cover, part / chapter opener; see
+    :mod:`core.page_layout`) is saved whole as ``assets/page_NNNN.jpg`` and
+    its sections become that image followed by the text only."""
+    from core import page_layout
+
     sections = chunks_to_sections(chunks, assets_dir)
-    return {
+    out: dict[str, Any] = {
         "page": int(page_num),
         "text": sections_to_text(sections),
         "sections": sections,
         "engine": ENGINE_NAME,
         "blocks_raw": _strip_images(chunks, assets_dir),
     }
+    if page_image is not None:
+        from PIL import Image
+
+        im = Image.open(page_image) if isinstance(page_image, (str, Path)) else page_image
+        size = page_size or (float(im.width), float(im.height))
+        full, stats = page_layout.is_full_page_image(
+            chunks, page_size=size, ink=page_layout.ink_coverage(im)
+        )
+        out["layout"] = stats
+        if full and assets_dir is not None:
+            rel = page_layout.save_full_page_image(im, assets_dir, page_num, trim=trim)
+            out["full_page_image"] = rel
+            out["sections"] = page_layout.full_page_sections(sections, rel, page_num)
+    return out
 
 
 # ── entry points (same shape as core.google_ocr) ──────────────────────────
@@ -733,7 +764,10 @@ def extract_page_structure_from_image(
     spend: Spend | None = None,
     timeout_s: int = 300,
     assets_dir: Path | str | None = None,
+    trim: Any = None,
 ) -> dict[str, Any]:
+    """OCR one captured page image. ``trim`` (a ``PdfTrim``) crops reader
+    chrome off the full-page image when the page is kept as a picture."""
     path = Path(image_path)
     key = find_key(api_key)
     if not key:
@@ -750,8 +784,29 @@ def extract_page_structure_from_image(
     except Exception as exc:  # httpx errors
         raise RuntimeError(f"Datalab OCR API call failed: {exc}") from exc
     return chunks_to_page_structure(
-        chunks, page_num, Path(assets_dir) if assets_dir else None
+        chunks, page_num, Path(assets_dir) if assets_dir else None,
+        page_image=path, trim=trim,
     )
+
+
+def _render_pdf_page(pdf_path: Path | str, page_index: int, dpi: int = 150):
+    """(PIL image, (width_pt, height_pt)) of one PDF page, or (None, None)
+    when PyMuPDF is missing."""
+    try:
+        import fitz  # PyMuPDF
+    except ImportError:
+        return None, None
+    import io
+
+    from PIL import Image
+
+    with fitz.open(str(pdf_path)) as doc:
+        page = doc[page_index]
+        size = (float(page.rect.width), float(page.rect.height))
+        pix = page.get_pixmap(dpi=dpi)
+        im = Image.open(io.BytesIO(pix.tobytes("png")))
+        im.load()
+    return im, size
 
 
 def extract_page_structure_from_pdf_page(
@@ -788,6 +843,8 @@ def extract_page_structure_from_pdf_page(
         raise RuntimeError(f"Datalab OCR failed: {exc}") from exc
     except Exception as exc:
         raise RuntimeError(f"Datalab OCR API call failed: {exc}") from exc
+    image, size = _render_pdf_page(pdf_path, page_index)
     return chunks_to_page_structure(
-        chunks, page_num, Path(assets_dir) if assets_dir else None
+        chunks, page_num, Path(assets_dir) if assets_dir else None,
+        page_image=image, page_size=size,
     )

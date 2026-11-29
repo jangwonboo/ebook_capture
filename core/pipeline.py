@@ -931,6 +931,7 @@ def _ocr_page_runner(cfg: CaptureConfig, pdf_path: Path | None):
                 mode=cfg.datalab_mode,
                 spend=spend,
                 assets_dir=assets_dir,
+                trim=cfg.pdf_trim,
             )
 
         return label, run, spend

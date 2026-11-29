@@ -270,3 +270,11 @@ python -m ebook_capture run --config default_config.jsonc --reader kindle_app --
 - 검증: 354쪽 캡처, 1/100/200/354쪽 뷰어 카운터 순서 일치.
 - 책 영역 크롭: `pdf_auto_crop`은 흰 뷰어 배경 위 흰 페이지라 좌우 윤곽을 못 잡고(left 0 / right 1.0) 프로필 `pdf_trim`까지 덮어써 Chrome 바가 되살아남 → 쓰지 말 것. 표지 PNG(1278x2159)에서 페이지 상자를 직접 측정: x 70~1207, y 363~1917 → `pdf_trim` left/right 0.054, top 0.167, bottom 0.111. 프로필이 책 config의 `pdf_trim`을 덮어쓰므로 **reader_profile 없는** 책 config(`tmp/ss_book_config.json`)로 `--force-phase pdf --no-pdf-auto-crop` 재조립. 결과 1140x1558, 본문만 남음.
 - 주의: `--force-phase pdf` 재조립에도 `--pages N`(또는 config `n_pages`)이 필요하다. 빠뜨리면 기본 1쪽만 조립해 PDF가 1쪽짜리로 덮인다(한 번 겪음).
+
+## 11. 조립본 후처리: 중복 쪽·오버레이 누락·표제지 이미지 (2026-11-29)
+
+- 대상: `D:\ebook\싸움의교양`, `D:\ebook\죽음리허설` (알라딘 ePub 뷰어 캡처, Datalab OCR 조립본). 스크립트는 세션 스크래치(`fix_books.py`, `apply_full_pages.py`)에만 있고 저장소에는 `core/page_layout.py`만 들어갔다.
+- 중복: 같은 쪽이 두 번 캡처된 구간(장 표제지·PART 표지·출판사 인사말)이 조립본에 두 번 들어감. 이미지 파일명이 달라도 본문 블록 열이 같으면(유사도 0.85) 뒤쪽을 지움. 싸움 123블록, 죽음 67블록.
+- 누락: 뷰어 메뉴가 열린 채 캡처된 쪽(OCR 텍스트에 `[HEADER]`로 시작, 싸움 32쪽·죽음 46쪽)은 조립 때 통째로 빠졌다. `_ocr.txt`에서 메뉴 글자(책장·목차·검색·설정·이전·N / N·온도)를 걷어내고 앞뒤 쪽 사이에 끼워 복원. 조립 코드가 header 블록 선두 쪽을 버리는 원인은 아직 손대지 않았다.
+- 계층: PART → `##`, 그 아래 제목 `###`, INSIGHT/리허설 상자 `####`. 목차는 `##` 기준으로 재생성(쪽 번호는 `_ocr.txt`에서 역추적).
+- 표제지: 글보다 그림이 압도적인 쪽(표지, PART 표지, 장 표제지)은 쪽 전체 이미지를 넣고 아래에 글만 둔다. 파이프라인은 `core/page_layout.py`(`datalab_ocr.chunks_to_page_structure`가 호출): 텍스트 블록 면적 ≤ 15% 이고 (그림 블록 ≥ 50% 또는 비백색 픽셀 ≥ 45%). 장 표제지는 Datalab이 장식만 Picture로 자르고 어두운 배경은 블록으로 안 잡으므로 픽셀 기준이 필요했다(실측: 본문 쪽 0.06~0.11, 표제지 0.58~0.60, 캡처에 뷰어 흰 여백 포함). 기존 두 책은 `.ocr.json`이 없어 PDF 쪽 픽셀 + OCR 글자 수(중앙값 대비 80%/50%)로 판정해 싸움 30쪽·죽음 31쪽에 `assets/page_NNNN.jpg`를 넣었다.

@@ -90,6 +90,7 @@ python -m ebook_capture run --title Book --base-dir E:\ebook --text --input-pdf 
 | 수식(별행) | `$$`를 앞뒤 별도 줄에 둔 블록(Typora는 한 줄짜리 `$$…$$`를 렌더하지 않음). `\begin{aligned}`의 `\\` 행 구분마다 줄바꿈 |
 | 수식(본문 속) | `$ … $`. Typora는 기본값이 꺼져 있으니 환경설정 > Markdown > "인라인 수식"을 켜야 함 |
 | 그림 | `<output_dir>/assets/<sha1 16자리>.jpg\|png`에 저장하고 `![그림](assets/…)`로 참조. 64px 미만 장식 이미지는 버림. 캡션(`그림 4-12 …`)은 그림 앞 이탤릭 줄, 앞의 장식 기호(`♥ ▼`)는 제거 |
+| 그림이 대부분인 쪽(표지·PART/장 표제지) | 쪽 전체를 `assets/page_NNNN.jpg`로 저장하고 `![p.N](assets/page_NNNN.jpg)` 다음에 그 쪽의 OCR 글만 둠(그 쪽의 그림 조각은 넣지 않음). 판정(`core/page_layout.py`): 텍스트 블록 면적이 쪽의 15% 이하이고, 그림 블록 면적이 50% 이상이거나 흰색이 아닌 픽셀이 45% 이상(어두운 표제지는 그림 블록으로 안 잡히므로). 캡처 PNG는 `pdf_trim`으로 브라우저 UI를 잘라낸 뒤 저장, `--input-pdf`는 PyMuPDF로 150dpi 렌더. `.ocr.json`에 `full_page_image`와 `layout`(text/figure/ink 비율)이 남고, 재조립은 이를 그대로 씀 |
 | 표 | 행·열이 고른 표는 파이프 표(`\| … \|`), 병합 셀(rowspan/colspan)이 있으면 HTML `<table>` 유지(셀 안 `<math>`는 `$…$`) |
 | 코드 | ` ``` ` 펜스. Datalab이 `<pre>`로 감싼 Text 블록도 코드로 봄. 쪽 경계나 줄 묶음 단위로 쪼개진 코드 블록은 사이에 러닝 헤더·쪽 번호·쪽 하단 각주만 있으면 하나로 이어 붙임(들여쓰기는 OCR 결과 그대로) |
 | 절 번호 제목 | `4.3 제목` → `###`, `4.3.1 …`(그 이하) → `####`. 번호만 러닝 헤더로 떨어진 경우(`4.8` + 다음 제목) 붙여서 복원 |

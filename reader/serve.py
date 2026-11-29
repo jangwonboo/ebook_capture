@@ -8,6 +8,7 @@ config.local.js are not reachable from other machines. Standard library only.
 from __future__ import annotations
 
 import functools
+import socket
 import sys
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -36,8 +37,19 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 def main() -> None:
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(Handler, directory=str(READER)))
     url = f"http://localhost:{PORT}/"
+    # Windows lets a second server bind the same port, so ask the port instead of relying on bind failing.
+    try:
+        socket.create_connection(("127.0.0.1", PORT), timeout=0.5).close()
+        running = True
+    except OSError:
+        running = False
+    if running:
+        print(f"이미 켜져 있습니다: {url}")
+        if "--no-open" not in sys.argv:
+            webbrowser.open(url)
+        return
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(Handler, directory=str(READER)))
     print(f"Markdown Reader: {url}  (Ctrl+C로 종료)")
     if "--no-open" not in sys.argv:
         webbrowser.open(url)

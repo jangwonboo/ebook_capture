@@ -96,7 +96,9 @@ Google OAuth 클라이언트 ID를 넣으면 To Kindle은 Gmail로 바로 발송
 3. Clients에서 "Web application" 클라이언트를 만들고 Authorized JavaScript origins에 리더를 여는 주소를 넣습니다: 배포 주소와 `http://localhost:8765`
 4. 클라이언트 ID(`….apps.googleusercontent.com`)를 `config.local.js`의 `google.clientId`에 적거나, 메뉴의 "To Kindle 설정"·"To Google Drive 설정"에 넣습니다
 
-- 파일로 연 화면(`file://`)에서는 Google 로그인이 되지 않습니다. 이 PC에서는 `python reader/serve.py`로 띄운 `http://localhost:8765`에서 씁니다(이 PC에서만 접속됨)
+- 파일로 연 화면(`file://`, `index.html` 더블클릭)에서는 Google 로그인이 되지 않습니다. `reader/start.bat`을 더블클릭하면 로컬 서버가 켜지고 `http://localhost:8765`가 열립니다(`python reader/serve.py`와 같음, 이 PC에서만 접속됨). 바로 보내기는 이 주소에서 씁니다
+- 파일로 연 화면에서 To Kindle·To Google Drive를 누르면 그 사정을 알리고, 서버가 켜져 있으면 "localhost로 열기"를 보여 줍니다. "이번엔 창으로 보내기"를 고르면 예전처럼 내려받고 창을 엽니다
+- localhost 화면은 파일로 연 화면과 브라우저 저장소가 따로입니다. 서재 폴더는 한 번 다시 연결해야 하고, 주석은 책 폴더의 주석 파일에서 그대로 읽습니다
 - 처음 보낼 때 로그인 창이 뜨고 권한을 묻습니다: 메일 보내기(`gmail.send`), 이 앱이 만든 Drive 파일 다루기(`drive.file`). 메일 읽기나 Drive 열람 권한은 요청하지 않습니다
 - 정해 둔 Drive 폴더에 `drive.file` 권한으로 쓸 수 없으면 그때는 파일을 내려받고, 다음에 누를 때 Drive 전체 권한을 요청합니다
 - 같은 이름의 파일을 이 앱이 올린 적이 있으면 새로 만들지 않고 그 파일을 바꿉니다
@@ -150,7 +152,7 @@ python reader/deploy.py --preview  # 미리보기 배포
 | `epub.js` | EPUB 만들기 (목차, Pretendard 포함, 수식 SVG) |
 | `export.js` | Export 메뉴: EPUB, PDF, To Kindle, To Google Drive |
 | `google.js` | Google 로그인, Drive 업로드, Gmail 발송 |
-| `serve.py` | 이 PC에서만 접속되는 로컬 서버 (`http://localhost:8765`) |
+| `serve.py`, `start.bat` | 이 PC에서만 접속되는 로컬 서버 (`http://localhost:8765`). `start.bat`은 더블클릭용 |
 | `config.example.js` | 개인 기본값(To Kindle 주소, Drive 폴더·계정, Google 클라이언트 ID) 예시. `config.local.js`로 복사해 씀 |
 | `library.js` | 서재: 연결한 폴더나 `library/index.json`의 책 목록 |
 | `library.py` | 서재에 책 복사, `library/index.json` 만들기 |

@@ -234,3 +234,6 @@ python -m ebook_capture run --config default_config.jsonc --reader kindle_app --
 - 권한은 `gmail.send`와 `drive.file`만 요청한다. 지정 폴더가 `drive.file`로 안 써지면 다음 시도에 `drive`를 요청한다.
 - `file://`에서는 Google 로그인이 안 되므로 로컬 서버 `reader/serve.py`(127.0.0.1:8765)를 만들었다.
 - Google 쪽을 흉내 낸 테스트로 요청 주소·권한·MIME 첨부(5.27MB EPUB이 그대로 들어감)·실패 시 내려받기·권한 확대 순서를 확인했다. 실제 Google 로그인과 실제 발송·업로드는 확인하지 못했다(사람이 로그인해야 함).
+- 재확인(2026-11-29): "바로 보내기가 안 되고 창이 뜬다"는 보고. 리더를 `file://`로 열고 있었고, 그 화면에서는 Google 로그인이 안 돼 예전 방식으로 넘어간 것이었다. `http://localhost:8765`에서는 바로 보내기가 켜지고, 로그인 창이 올바른 클라이언트 ID·권한으로 열리며, Google이 그 요청을 받아들인다(등록하지 않은 주소는 `origin_mismatch`). API 주소와 CORS도 확인했다. 배포 주소는 `markdown-reader-ashen.vercel.app`만 등록되어 있다.
+  - 파일로 연 화면에서 누르면 이유를 알리는 대화상자를 띄우고, 로컬 서버가 켜져 있으면 localhost로 옮겨 가게 했다. 더블클릭용 `reader/start.bat`을 추가했다.
+  - 긴 알림은 글자 수에 맞춰 더 오래(최대 10초) 보이게 했다. 2.2초로는 오류 문구를 읽을 수 없었다.

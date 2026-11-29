@@ -1,2 +1,8 @@
+# Vercel project link and tokens
 .vercel
 .env*
+# Captured books stay local (copyright); only the folder README is tracked
+library/*
+!library/README.md
+# Personal defaults: mail addresses, Drive folder, Google client ID
+config.local.js

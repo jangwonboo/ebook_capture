@@ -321,7 +321,7 @@ if (typeof document !== 'undefined') (() => {
   })();
   const notify = (message) => {
     clearTimeout(state.toastTimer); els.toast.textContent = message; els.toast.classList.add('show');
-    state.toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2200);
+    state.toastTimer = setTimeout(() => els.toast.classList.remove('show'), Math.min(10000, Math.max(2200, message.length * 110)));
   };
   const ancestors = (node) => { const list = []; for (let a = node.parent; a; a = a.parent) list.unshift(a); return list; };
   const pathOf = (node) => [...ancestors(node), node].map((n) => n.title).join(' › ');

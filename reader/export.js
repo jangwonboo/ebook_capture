@@ -26,6 +26,47 @@ const YeobaekExport = (() => {
   const G = typeof YeobaekGoogle !== 'undefined' ? YeobaekGoogle : null;
   /** Whether files can go straight to Google (client ID set, page served over http). */
   const direct = () => !!(G && G.available());
+  /** A client ID is set but this page was opened as a file, where Google sign-in cannot run. */
+  const directBlocked = () => !!(G && !G.served && G.settings().clientId);
+  const DIRECT_HINT = ' 바로 보내려면 `python reader/serve.py`로 띄운 http://localhost:8765 에서 여세요(지금은 파일로 연 화면).';
+  const LOCAL_URL = 'http://localhost:8765/';
+  /** Whether the reader's local server (serve.py / start.bat) is running. */
+  async function localServerUp() {
+    try {
+      const stop = new AbortController(); const timer = setTimeout(() => stop.abort(), 1500);
+      await fetch(`${LOCAL_URL}robots.txt`, { mode: 'no-cors', cache: 'no-store', signal: stop.signal });
+      clearTimeout(timer); return true;
+    } catch { return false; }
+  }
+  function ask(text, choices) {
+    const box = $('#edit-ask'); const actions = $('#edit-ask-actions');
+    $('#edit-ask-text').textContent = text;
+    actions.innerHTML = choices.map(([value, label, primary]) => `<button class="${primary ? 'primary-button' : 'quiet-button'}" type="button" data-value="${esc(value)}">${esc(label)}</button>`).join('');
+    return new Promise((resolve) => {
+      const pick = (event) => { const b = event.target.closest('[data-value]'); if (b) finish(b.dataset.value); };
+      const cancel = () => finish('cancel');
+      const finish = (value) => { actions.removeEventListener('click', pick); box.removeEventListener('close', cancel); if (box.open) box.close(); resolve(value); };
+      actions.addEventListener('click', pick); box.addEventListener('close', cancel);
+      box.showModal();
+    });
+  }
+  /**
+   * The page was opened as a file, where Google sign-in cannot run. Says so at the moment it matters and
+   * offers the way out. Returns 'window' to go on the window-opening way, anything else to stop.
+   */
+  async function offerLocal(what) {
+    const up = await localServerUp();
+    const choice = await ask(up
+      ? `${what}로 바로 보내기는 http://localhost:8765 에서만 됩니다. 지금은 파일로 연 화면(file://)이라 Google 로그인을 쓸 수 없습니다.
+
+localhost로 옮겨 가서 책을 다시 열고 Export를 누르세요.`
+      : `${what}로 바로 보내기는 http://localhost:8765 에서만 됩니다. 지금은 파일로 연 화면(file://)이고, 로컬 서버도 꺼져 있습니다.
+
+reader 폴더의 start.bat을 실행하면 서버가 켜지고 localhost 화면이 열립니다.`,
+    up ? [['go', 'localhost로 열기', true], ['window', '이번엔 창으로 보내기'], ['cancel', '취소']] : [['window', '이번엔 창으로 보내기', true], ['cancel', '취소']]);
+    if (choice === 'go') location.href = LOCAL_URL;
+    return choice;
+  }
   const KINDLE_URL = 'https://www.amazon.com/sendtokindle';
   const DRIVE_URL = 'https://drive.google.com/drive/my-drive';
   const DRIVE_KEY = 'export-drive';
@@ -119,7 +160,7 @@ const YeobaekExport = (() => {
   function refreshKindle() {
     const k = kindleSettings();
     ui.kindleNote.textContent = k.method !== 'email' ? 'EPUB을 내려받고 Send to Kindle 열기'
-      : direct() ? `${k.receiver}로 EPUB을 바로 보내기` : `EPUB을 내려받고 ${k.receiver}로 보낼 메일 열기`;
+      : direct() ? `${k.receiver}로 EPUB을 바로 보내기` : `EPUB을 내려받고 ${k.receiver}로 보낼 메일 열기${directBlocked() ? ' · 바로 보내기는 localhost:8765에서' : ''}`;
   }
   /** Mails the EPUB to the Kindle address through Gmail, with no window to fill in. */
   async function mailToKindle(k) {
@@ -145,6 +186,7 @@ const YeobaekExport = (() => {
   async function toKindle() {
     const k = kindleSettings(); const byMail = k.method === 'email';
     if (byMail && direct()) return mailToKindle(k);
+    if (byMail && directBlocked() && (await offerLocal('Kindle')) !== 'window') return null;
     const opened = openTab(byMail ? gmailCompose(k, state.book.title) : KINDLE_URL);
     const result = await YeobaekEpub.build();
     if (!result || !result.blob) return result;
@@ -153,7 +195,7 @@ const YeobaekExport = (() => {
     let message = opened ? `${result.name}을 내려받았습니다. 열린 ${where}에 ${byMail ? '첨부해 보내세요' : '끌어다 놓으세요'}.`
       : `${result.name}을 내려받았습니다. 새 창이 막혔습니다. 팝업을 허용하고 다시 누르세요.`;
     if (byMail && result.bytes > GMAIL_LIMIT) message = `${result.name}은 ${(result.bytes / 1048576).toFixed(0)}MB라 Gmail 첨부 한도(25MB)를 넘습니다. To Kindle 설정에서 ‘Send to Kindle 웹’으로 바꾸세요.`;
-    notify(message);
+    notify(message + (byMail && directBlocked() ? DIRECT_HINT : ''));
     return { ...result, opened, method: k.method };
   }
   function openKindleSettings() {
@@ -198,7 +240,7 @@ const YeobaekExport = (() => {
     const d = driveSettings();
     ui.driveNote.textContent = E.drive ? `‘${E.drive.name}’ 폴더에 EPUB 저장`
       : direct() ? `Drive ${driveFolderId(d.folder) ? '폴더' : '내 드라이브'}에 EPUB을 바로 올리기${d.account ? ` (${d.account})` : ''}`
-      : driveFolderId(d.folder) ? `EPUB을 내려받고 Drive 폴더 열기${d.account ? ` (${d.account})` : ''}` : 'EPUB을 내려받고 Google Drive 열기';
+      : `${driveFolderId(d.folder) ? `EPUB을 내려받고 Drive 폴더 열기${d.account ? ` (${d.account})` : ''}` : 'EPUB을 내려받고 Google Drive 열기'}${directBlocked() ? ' · 바로 올리기는 localhost:8765에서' : ''}`;
   }
   async function writeInto(dir, result) {
     const file = await dir.getFileHandle(result.name, { create: true });
@@ -220,12 +262,13 @@ const YeobaekExport = (() => {
     if (E.drive) return saveToDriveFolder(E.drive);
     const d = driveSettings();
     if (direct()) return uploadToDrive(d);
+    if (directBlocked() && (await offerLocal('Google Drive')) !== 'window') return null;
     const opened = openTab(driveUrl(d));
     const result = await YeobaekEpub.build();
     if (!result || !result.blob) return result;
     YeobaekEpub.download(result.blob, result.name);
     const where = driveFolderId(d.folder) ? 'Drive 폴더 창' : 'Google Drive 창';
-    notify(opened ? `${result.name}을 내려받았습니다. 열린 ${where}에 끌어다 놓으세요.` : `${result.name}을 내려받았습니다. 새 창이 막혔습니다. 팝업을 허용하고 다시 누르세요.`);
+    notify((opened ? `${result.name}을 내려받았습니다. 열린 ${where}에 끌어다 놓으세요.` : `${result.name}을 내려받았습니다. 새 창이 막혔습니다. 팝업을 허용하고 다시 누르세요.`) + (directBlocked() ? DIRECT_HINT : ''));
     return { ...result, opened };
   }
   /**

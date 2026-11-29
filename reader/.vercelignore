@@ -15,5 +15,6 @@ config.local.js
 # Not needed to run the app
 *.md
 *.py
+*.bat
 tests
 tests/**

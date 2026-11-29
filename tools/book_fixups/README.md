@@ -14,3 +14,7 @@ See CONTEXT.md §11.
   chapter number).
 
 Each writes a backup next to the script before changing the book.
+- `chapter_levels.py <md> <ocr.txt> [--apply]` — chapter hierarchy inside
+  PARTs: `### *NN 제목*` (number per PART, taken from the opener), subtitle /
+  `*Author*` / intro, sections `####`, INSIGHT·리허설 boxes and sub-items
+  `#####`; drops repeated opener title/subtitle and stray number blocks.

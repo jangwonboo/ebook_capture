@@ -169,4 +169,5 @@ git을 거치지 않고 지금 폴더 상태를 바로 올리려면 `python read
 | `SPEC.md` | 기획·스펙·결정 사항·남은 일 |
 | `EDITOR.md` | 편집 모드 기획과 PoC 결과 |
 | `KINDLE.md` | Kindle Scribe 펜 주석·Vercel 배포 기획 |
+| `PDF.md` | PDF 책 읽기 기획 |
 | `PRODUCT.md`, `DESIGN.md` | 제품·디자인 요약 (디자인 도구가 읽는 형식) |

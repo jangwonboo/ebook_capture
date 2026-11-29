@@ -321,6 +321,8 @@ AI 호출:
 
 Kindle Scribe Colorsoft에서 펜으로 주석을 다는 웹 배포(Vercel)는 별도 기획: [KINDLE.md](KINDLE.md).
 
+PDF 책을 같은 화면에서 읽는 것은 별도 기획: [PDF.md](PDF.md).
+
 ### EPUB 내보내기 — 구현 (`epub.js`)
 
 리더가 화면에 그리는 것과 같은 함수(`pageHtml`)로 장을 만들어 EPUB 3 파일로 묶는다. 화면용 경로는 그대로 두고, 내보낼 때만 수식·그림·링크·제목 ID 처리를 바꿔 끼운다(`exportPage`).

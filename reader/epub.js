@@ -65,9 +65,12 @@ const YeobaekEpub = (() => {
   const MEDIA = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp' };
   const extOf = (name) => (/\.([a-z0-9]+)$/i.exec(name || '') || [])[1]?.toLowerCase() || '';
 
-  /** Screen HTML → XHTML body markup. */
-  function toXhtml(html) {
+  /** Whether exports carry the reader's annotations (Export menu toggle). */
+  const withNotes = () => reader.store.get('exportNotes', true) && !!reader.notes;
+  /** Screen HTML → XHTML body markup. `notes` collects how many annotations went in. */
+  function toXhtml(html, pageIndex, notes) {
     const doc = new DOMParser().parseFromString(`<!doctype html><html><body>${html}</body></html>`, 'text/html');
+    if (notes) { const added = reader.notes.annotateForExport(doc.body, pageIndex); notes.marked += added.marked; notes.boxes += added.boxes; }
     doc.querySelectorAll('[data-node]').forEach((el) => el.removeAttribute('data-node'));
     doc.querySelectorAll('a[target]').forEach((el) => el.removeAttribute('target'));
     doc.querySelectorAll('img[loading]').forEach((el) => el.removeAttribute('loading'));
@@ -108,6 +111,22 @@ th { font-weight: 700; background: #eee; }
 .insight-label { font-weight: 700; font-size: 0.78em; letter-spacing: 0.08em; margin-bottom: 0.3em; }
 .math-display { display: block; text-align: center; margin: 0.8em 0; page-break-inside: avoid; }
 img.math { border: 0; margin: 0; }
+.no-figure { display: none; }
+.hl { background-color: #fbeb8c; }
+.hl-green { background-color: #c5efc9; }
+.hl-blue { background-color: #c9defa; }
+.hl-pink { background-color: #f8cfe2; }
+.hl-none { background-color: transparent; border-bottom: 1px solid #285448; }
+.note-box { margin: 0.1em 0 1.1em; padding: 0.45em 0.7em; border: 1px solid #666; border-left-width: 4px; font-size: 0.8em; line-height: 1.5; page-break-inside: avoid; page-break-before: avoid; }
+.note-box p { margin: 0 0 0.3em; text-indent: 0; }
+.note-quote { color: #555; }
+.note-ai { margin-top: 0.4em; padding-top: 0.4em; border-top: 1px dashed #888; }
+.note-ai-q { color: #333; }
+.hl-edge-yellow { border-left-color: #d9b500; }
+.hl-edge-green { border-left-color: #3f9e4d; }
+.hl-edge-blue { border-left-color: #3f7fd0; }
+.hl-edge-pink { border-left-color: #d05a94; }
+.hl-edge-none { border-left-color: #285448; }
 .title-page { text-align: center; margin-top: 30%; }
 .title-page p { color: #555; font-size: 0.85em; }
 `;
@@ -200,8 +219,9 @@ img.math { border: 0; margin: 0; }
       link: (target) => hrefOf(target),
       id: (n) => ids.get(n.id),
     };
+    const notes = withNotes() ? { marked: 0, boxes: 0 } : null;
     const chapters = book.pages.map((p, index) => ({
-      file: chapterFile(index), title: p.node.title, body: toXhtml(reader.exportPage(index, render)),
+      file: chapterFile(index), title: p.node.title, body: toXhtml(reader.exportPage(index, render), index, notes),
     }));
 
     const zip = new JSZip();
@@ -256,8 +276,10 @@ img.math { border: 0; margin: 0; }
     const name = `${fileBase(book.title)}.epub`;
     const stats = { name, bytes: blob.size, chapters: chapters.length, images: images.size, missingImages: missing.size, formulas: formulas.size, svgs: svgs.length, mathFailed: failed };
     const parts = [`장 ${chapters.length}`, `그림 ${images.size}`, `수식 ${svgs.length}`];
+    if (notes && (notes.marked || notes.boxes)) parts.push(`주석 ${notes.boxes}(형광펜 ${notes.marked})`);
     if (missing.size) parts.push(`못 찾은 그림 ${missing.size}`);
     if (failed) parts.push(`변환 못한 수식 ${failed}(원문으로 넣음)`);
+    stats.notes = notes ? notes.boxes : 0; stats.highlights = notes ? notes.marked : 0;
     return { ...stats, blob, summary: `${(blob.size / 1048576).toFixed(1)}MB · ${parts.join(' · ')}` };
   }
 
@@ -286,5 +308,5 @@ img.math { border: 0; margin: 0; }
     return result;
   }
 
-  return { run, build, download, typeset, mathStyle, mathKey, rawMath, fileBase, isBusy: () => busy };
+  return { run, build, download, typeset, mathStyle, mathKey, rawMath, fileBase, withNotes, isBusy: () => busy };
 })();

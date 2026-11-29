@@ -14,7 +14,7 @@ const YeobaekExport = (() => {
   const { state, esc, notify, handles, store } = reader;
   const $ = (selector) => document.querySelector(selector);
   const ui = {
-    button: $('#export-button'), menu: $('#export-menu'), driveNote: $('#export-drive-note'),
+    button: $('#export-button'), menu: $('#export-menu'), driveNote: $('#export-drive-note'), notesToggle: $('[data-export="notes-toggle"]'),
     driveDialog: $('#drive-settings'), driveFolder: $('#drive-folder'), driveAccount: $('#drive-account'), driveLocal: $('#drive-local'),
     driveLocalPick: $('#drive-local-pick'), driveLocalClear: $('#drive-local-clear'), driveSave: $('#drive-save'), driveCancel: $('#drive-cancel'),
     kindleNote: $('#export-kindle-note'), kindleDialog: $('#kindle-settings'), kindleMethod: $('#kindle-method'), kindleSender: $('#kindle-sender'), kindleReceiver: $('#kindle-receiver'),
@@ -29,7 +29,7 @@ const YeobaekExport = (() => {
 
   /* ---------- Menu ---------- */
 
-  const items = () => [...ui.menu.querySelectorAll('[role="menuitem"]:not([hidden])')];
+  const items = () => [...ui.menu.querySelectorAll('[role^="menuitem"]:not([hidden])')];
   function openMenu() {
     if (!state.book) { notify('먼저 책을 여세요.'); return; }
     ui.menu.hidden = false; ui.button.setAttribute('aria-expanded', 'true');
@@ -53,6 +53,7 @@ const YeobaekExport = (() => {
     const item = event.target.closest('[data-export]');
     if (!item) return;
     closeMenu();
+    if (item.dataset.export === 'notes-toggle') { store.set('exportNotes', !store.get('exportNotes', true)); refreshNotesToggle(); notify(store.get('exportNotes', true) ? '내보낼 때 주석을 넣습니다.' : '내보낼 때 주석을 넣지 않습니다.'); return; }
     if (item.dataset.export === 'kindle-settings') { openKindleSettings(); return; }
     if (item.dataset.export === 'drive-settings') { openDriveSettings(); return; }
     const action = { epub: toEpub, pdf: toPdf, kindle: toKindle, drive: toDrive }[item.dataset.export];
@@ -235,11 +236,20 @@ const YeobaekExport = (() => {
       link: (target) => `#${ids.get(target.id)}`,
       id: (n) => ids.get(n.id),
     };
+    // Annotations are placed in a document that loads nothing, then the markup moves to the page.
+    const notes = YeobaekEpub.withNotes() ? { marked: 0, boxes: 0 } : null;
+    const chapterHtml = (index) => {
+      const html = reader.exportPage(index, render);
+      if (!notes) return html;
+      const doc = new DOMParser().parseFromString(`<!doctype html><html><body>${html}</body></html>`, 'text/html');
+      const added = reader.notes.annotateForExport(doc.body, index); notes.marked += added.marked; notes.boxes += added.boxes;
+      return doc.body.innerHTML;
+    };
     const toc = (nodes) => (nodes.length ? `<ol>${nodes.map((n) => `<li><a href="#${n.container ? ids.get(book.pages[n.pageIndex].node.id) : ids.get(n.id)}">${esc(n.title)}</a>${toc(n.children)}</li>`).join('')}</ol>` : '');
     const today = new Date().toISOString().slice(0, 10);
     const html = `<section class="pdf-title"><h1>${esc(book.title)}</h1><p>Markdown Reader · ${today}</p></section>` +
       `<nav class="pdf-toc"><h2>차례</h2>${toc(book.roots)}</nav>` +
-      book.pages.map((p, index) => `<section class="pdf-chapter">${reader.exportPage(index, render)}</section>`).join('');
+      book.pages.map((p, index) => `<section class="pdf-chapter">${chapterHtml(index)}</section>`).join('');
 
     donePdf();
     const root = document.createElement('div');
@@ -251,7 +261,7 @@ const YeobaekExport = (() => {
     await Promise.all([...root.querySelectorAll('img')].map((img) => (img.complete ? null : new Promise((resolve) => { img.onload = resolve; img.onerror = resolve; setTimeout(resolve, 8000); }))));
     try { await document.fonts.ready; } catch { /* fonts fall back */ }
     E.title = document.title; document.title = YeobaekEpub.fileBase(book.title);
-    return { chapters: book.pages.length, images: pictures, missingImages: missing, formulas: formulas.size, mathFailed: failed };
+    return { chapters: book.pages.length, images: pictures, missingImages: missing, formulas: formulas.size, mathFailed: failed, notes: notes ? notes.boxes : 0, highlights: notes ? notes.marked : 0 };
   }
   function donePdf() {
     document.getElementById('print-root')?.remove(); document.body.classList.remove('printing-book');
@@ -261,6 +271,7 @@ const YeobaekExport = (() => {
     notify('PDF 준비 중입니다.');
     const stats = await preparePdf();
     const parts = [`장 ${stats.chapters}`, `그림 ${stats.images}`, `수식 ${stats.formulas - stats.mathFailed}`];
+    if (stats.notes || stats.highlights) parts.push(`주석 ${stats.notes}(형광펜 ${stats.highlights})`);
     if (stats.missingImages) parts.push(`못 찾은 그림 ${stats.missingImages}`);
     if (stats.mathFailed) parts.push(`변환 못한 수식 ${stats.mathFailed}`);
     notify(`인쇄 창에서 대상을 ‘PDF로 저장’으로 고르세요 (${parts.join(' · ')}).`);
@@ -270,6 +281,7 @@ const YeobaekExport = (() => {
     return stats;
   }
 
-  refreshDrive(); refreshKindle();
+  function refreshNotesToggle() { const on = store.get('exportNotes', true); ui.notesToggle.textContent = `주석 포함: ${on ? '켬' : '끔'}`; ui.notesToggle.setAttribute('aria-checked', String(on)); }
+  refreshDrive(); refreshKindle(); refreshNotesToggle();
   return { toEpub: () => guarded(toEpub), toPdf: () => guarded(toPdf), toKindle: () => guarded(toKindle), toDrive: () => guarded(toDrive), preparePdf, donePdf, kindleSettings, driveSettings, driveUrl, state: E };
 })();

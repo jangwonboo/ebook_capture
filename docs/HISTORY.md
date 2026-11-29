@@ -205,3 +205,9 @@ python -m ebook_capture run --config default_config.jsonc --reader kindle_app --
 - 수식 조판을 EPUB과 PDF가 같이 쓰도록 `epub.js`를 정리했다.
 - To Kindle의 기본을 메일 보내기로 바꿨다. 받는 Kindle 주소를 채운 Gmail 작성 창을 열고 EPUB을 내려받는다. 저장소가 공개라 주소는 코드에 넣지 않고 git에서 뺀 `reader/config.local.js`에 뒀다(예시는 `config.example.js`). 메뉴의 "To Kindle 설정"으로 브라우저별로 바꿀 수 있다.
 - To Google Drive의 기본을 "정해 둔 Drive 폴더를 정해 둔 계정으로 열고 EPUB 내려받기"로 바꿨다. 방법을 묻던 대화상자는 없앴고, 폴더 주소·계정·PC 폴더는 메뉴의 "To Google Drive 설정"에서 다룬다. 값은 Kindle 주소와 같이 `config.local.js`에 둔다.
+
+## 2026-11-28 내보내기에 주석 넣기
+
+- EPUB과 PDF에 주석을 넣는다. 형광펜은 색 바탕, 메모와 AI 문답은 그 문단 아래 작은 글씨 상자. 메뉴의 "주석 포함"으로 끌 수 있다.
+- 비트겐슈타인의 실제 주석 파일로 확인: 주석 112개 모두 색칠, 상자 5개(AI 문답 4, 시험용 메모 1). 이 책의 주석에는 메모가 없고 채택한 AI 답도 없어서, 채택한 답이 없으면 문답 전체를 넣게 했다(처음 설계는 채택한 답만).
+- 화면용 형광펜 칠하기 함수를 내보내기에서도 쓰도록 문서와 태그를 인자로 받게 했다.

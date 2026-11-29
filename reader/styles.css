@@ -391,3 +391,14 @@ body.editing #notes-toggle, body.editing #bookmark-button { opacity:.5; }
 #print-root .math-display { display:block; margin:.8em 0; text-align:center; break-inside:avoid; }
 #print-root svg.math { max-width:100%; overflow:visible; }
 #print-root a { color:inherit; }
+#print-root { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+#print-root .no-figure { display:none; }
+#print-root .hl { background:var(--hl); border-radius:2px; }
+#print-root .hl-yellow { --hl:#fbeb8c; } #print-root .hl-green { --hl:#c5efc9; } #print-root .hl-blue { --hl:#c9defa; } #print-root .hl-pink { --hl:#f8cfe2; }
+#print-root .hl-none { --hl:transparent; border-bottom:1px solid #285448; border-radius:0; }
+#print-root .note-box { margin:.1em 0 1.1em; padding:.45em .7em; border:1px solid #666; border-left-width:4px; border-radius:3px; font-size:.8em; line-height:1.5; break-inside:avoid; break-before:avoid; }
+#print-root .note-box p { margin:0 0 .3em; }
+#print-root .note-box p:last-child { margin-bottom:0; }
+#print-root .note-quote { color:#555; }
+#print-root .note-ai { margin-top:.4em; padding-top:.4em; border-top:1px dashed #888; }
+#print-root .hl-edge-yellow { border-left-color:#d9b500; } #print-root .hl-edge-green { border-left-color:#3f9e4d; } #print-root .hl-edge-blue { border-left-color:#3f7fd0; } #print-root .hl-edge-pink { border-left-color:#d05a94; } #print-root .hl-edge-none { border-left-color:#285448; }

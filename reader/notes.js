@@ -71,7 +71,8 @@
 
   /* ---------- Painting ---------- */
 
-  function paintRange(blockEl, start, end, annotation) {
+  function paintRange(blockEl, start, end, annotation, tag = 'mark') {
+    const document = blockEl.ownerDocument; // exports paint pages that live in a document of their own
     const walker = document.createTreeWalker(blockEl, NodeFilter.SHOW_TEXT); const pieces = []; let position = 0;
     while (walker.nextNode()) {
       const text = walker.currentNode; const from = Math.max(start, position); const to = Math.min(end, position + text.data.length);
@@ -80,7 +81,8 @@
     }
     for (const [text, from, to] of pieces) {
       const range = document.createRange(); range.setStart(text, from); range.setEnd(text, to);
-      const mark = document.createElement('mark'); mark.className = `hl hl-${annotation.color || 'none'}`; mark.dataset.hl = annotation.id;
+      const mark = document.createElement(tag); mark.className = `hl hl-${annotation.color || 'none'}`;
+      if (tag === 'mark') mark.dataset.hl = annotation.id;
       range.surroundContents(mark);
     }
   }
@@ -116,6 +118,62 @@
     tagBlocks(app.content, state.page);
     N.list.forEach(paint);
   }
+
+  /* ---------- Annotations in exported books ---------- */
+
+  /**
+   * Puts this page's annotations into `container`, a page rendered for export (EPUB, PDF): the
+   * annotated text gets a coloured span, and a small box with the memo and the AI exchange (the
+   * adopted answer when there is one) goes right under the block the annotation ends in.
+   * Highlights without text get no box.
+   * Text that cannot be matched (a highlight running across a formula) keeps its box only.
+   */
+  function annotateForExport(container, pageIndex) {
+    if (N.bookId !== state.bookId || !N.list.length) return { marked: 0, boxes: 0 };
+    tagBlocks(container, pageIndex);
+    const doc = container.ownerDocument;
+    const onPage = N.list.filter((a) => !a.lost && a.anchor.length && a.anchor.every((part) => state.book.byId.get(part.node)?.pageIndex === pageIndex));
+    const order = (a) => { const last = a.anchor[a.anchor.length - 1]; const node = state.book.byId.get(last.node); return [state.book.nodes.indexOf(node), last.block, last.start]; };
+    onPage.sort((a, b) => { const x = order(a); const y = order(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
+    const tail = new Map(); // block element -> last box placed under it
+    let marked = 0; let boxes = 0;
+    const el = (tag, cls, text) => { const node = doc.createElement(tag); if (cls) node.className = cls; if (text !== undefined) node.textContent = text; return node; };
+    const lines = (parent, text, cls) => text.trim().split(/\n+/).forEach((line) => { if (line.trim()) parent.appendChild(el('p', cls, line.trim().replace(/\*\*([^*]+)\*\*/g, '$1'))); });
+    for (const annotation of onPage) {
+      let under = null;
+      for (const part of annotation.anchor) {
+        const blocks = blocksIn(container, part.node); let block = blocks[part.block]; let start = part.start;
+        if (!block || block.textContent.slice(start, start + part.text.length) !== part.text) {
+          const hit = [blocks[part.block], ...blocks].find((b) => b && b.textContent.includes(part.text));
+          if (hit) { block = hit; start = hit.textContent.indexOf(part.text); } else start = -1;
+        }
+        if (!block) continue;
+        if (start >= 0) { paintRange(block, start, start + part.text.length, annotation, 'span'); marked += 1; }
+        under = block;
+      }
+      const memo = (annotation.note || '').trim();
+      // The adopted answer stands for the thread; with none adopted the whole exchange goes in.
+      const adopted = annotation.thread[annotation.pinned];
+      const turns = adopted && adopted.role === 'assistant' ? annotation.thread.slice(Math.max(0, annotation.pinned - 1), annotation.pinned + 1) : annotation.thread;
+      if (!under || (!memo && !turns.length)) continue;
+      const box = el('aside', `note-box hl-edge-${annotation.color || 'none'}`);
+      const quote = annotation.anchor.map((part) => part.text).join(' … ').replace(/\s+/g, ' ');
+      box.appendChild(el('p', 'note-quote', quoted(quote.length > 70 ? `${quote.slice(0, 68)}…` : quote)));
+      if (memo) lines(box, memo, 'note-memo');
+      if (turns.length) {
+        const ai = el('div', 'note-ai');
+        for (const turn of turns) {
+          if (turn.role === 'user') { const q = el('p', 'note-ai-q'); q.appendChild(el('strong', '', 'Q ')); q.appendChild(doc.createTextNode(turn.text.trim())); ai.appendChild(q); }
+          else { const first = ai.childElementCount; lines(ai, turn.text, 'note-ai-a'); const head = ai.children[first]; if (head) head.insertBefore(el('strong', '', 'AI '), head.firstChild); }
+        }
+        box.appendChild(ai);
+      }
+      (tail.get(under) || under).after(box); tail.set(under, box); boxes += 1;
+    }
+    container.querySelectorAll('[data-owner]').forEach((node) => { node.removeAttribute('data-owner'); node.removeAttribute('data-block'); });
+    return { marked, boxes };
+  }
+  reader.notes = { annotateForExport, count: () => (N.bookId === state.bookId ? N.list.length : 0) };
 
   /* ---------- Finding an annotation again after the book changed ---------- */
 

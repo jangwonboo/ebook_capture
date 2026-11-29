@@ -413,7 +413,8 @@ if (typeof document !== 'undefined') (() => {
         if (exportRender) {
           const path = exportRender.image(block.src);
           const caption = block.alt && block.alt !== '그림' ? `<figcaption>${esc(block.alt)}</figcaption>` : '';
-          return path ? `<figure><img src="${esc(path)}" alt="${esc(block.alt)}">${caption}</figure>` : '';
+          // A picture that cannot be included still takes a block, so annotations land on the same blocks as on screen.
+          return path ? `<figure><img src="${esc(path)}" alt="${esc(block.alt)}">${caption}</figure>` : '<div class="no-figure"></div>';
         }
         const url = imageUrl(block.src);
         const caption = block.alt && block.alt !== '그림' ? `<figcaption>${esc(block.alt)}</figcaption>` : '';

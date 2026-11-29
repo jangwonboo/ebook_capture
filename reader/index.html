@@ -158,7 +158,6 @@
               <option value="memo">메모 있음</option>
               <option value="ai">AI 문답 있음</option>
             </select>
-            <select id="filter-tag" class="font-select" aria-label="태그로 거르기"><option value="">태그 전체</option></select>
           </div>
           <div class="np-search"><input id="notes-search" class="field" type="search" placeholder="주석에서 찾기" aria-label="주석에서 찾기" autocomplete="off" /></div>
           <div id="notes-list" class="notes-list"></div>
@@ -178,8 +177,8 @@
       <button class="swatch hl-blue" type="button" data-color="blue" aria-label="파랑 형광펜" title="파랑"></button>
       <button class="swatch hl-pink" type="button" data-color="pink" aria-label="분홍 형광펜" title="분홍"></button>
       <button id="hl-bar-memo" class="hl-action" type="button" title="메모 (M)">메모</button>
-      <button id="hl-bar-ask" class="hl-action ask" type="button" title="AI에게 묻기 (A)">AI</button>
       <button id="hl-bar-copy" class="hl-action" type="button">복사</button>
+      <button id="hl-bar-ask" class="hl-action ask" type="button" title="AI에게 묻기 (A)">AI</button>
       <button id="hl-bar-delete" class="hl-action" type="button" hidden>삭제</button>
     </div>
     <dialog id="settings" class="chooser settings" aria-labelledby="settings-title">
@@ -227,7 +226,7 @@
       <h2 id="kindle-settings-title">To Kindle 설정</h2>
       <label class="form-row" for="kindle-method">보내는 방법
         <select id="kindle-method" class="field">
-          <option value="email">메일로 보내기 (Gmail 작성 창)</option>
+          <option value="email">메일로 보내기 (Gmail)</option>
           <option value="web">Send to Kindle 웹</option>
         </select>
       </label>
@@ -237,6 +236,10 @@
       <label class="form-row" for="kindle-receiver">받는 Kindle 주소
         <input id="kindle-receiver" class="field" type="email" autocomplete="off" spellcheck="false" placeholder="name@kindle.com" />
       </label>
+      <label class="form-row" for="kindle-client">Google 클라이언트 ID <small>있으면 Google로 바로 보냅니다</small>
+        <input id="kindle-client" class="field" type="text" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com" />
+      </label>
+      <p id="kindle-client-note" class="settings-note"></p>
       <p class="settings-note">보내는 주소는 Amazon의 "승인된 개인 문서 이메일 목록"에 있어야 Kindle이 받습니다. 주소는 이 브라우저에만 저장합니다.</p>
       <div class="dialog-actions">
         <button id="kindle-cancel" class="quiet-button" type="button">취소</button>
@@ -251,6 +254,10 @@
       <label class="form-row" for="drive-account">Google 계정 <small>이 계정으로 폴더를 엽니다</small>
         <input id="drive-account" class="field" type="email" autocomplete="off" spellcheck="false" placeholder="name@gmail.com" />
       </label>
+      <label class="form-row" for="drive-client">Google 클라이언트 ID <small>있으면 Google로 바로 보냅니다</small>
+        <input id="drive-client" class="field" type="text" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com" />
+      </label>
+      <p id="drive-client-note" class="settings-note"></p>
       <p id="drive-local" class="settings-note"></p>
       <p class="settings-note"><button id="drive-local-pick" class="text-button" type="button">PC용 Google Drive 폴더 고르기</button> <button id="drive-local-clear" class="text-button" type="button" hidden>PC 폴더 지우기</button></p>
       <p class="settings-note">PC용 Google Drive가 설치되어 있으면 동기화되는 폴더를 골라 두세요. 그러면 끌어다 놓지 않고 바로 저장합니다. 주소와 계정은 이 브라우저에만 저장합니다.</p>
@@ -266,6 +273,7 @@
     <script src="notes.js"></script>
     <script src="editor.js"></script>
     <script src="epub.js"></script>
+    <script src="google.js"></script>
     <script src="export.js"></script>
     <script src="library.js"></script>
   </body>

@@ -127,4 +127,39 @@ test('math, code with blank lines and HTML tables stay one unit each', () => {
   assert.ok(E.splitUnits(source).units.some((u) => u.text.includes('def f(x):\n\n    return x')));
 });
 
+// Paragraph breaks made in the editor are marked so the reader does not join them again.
+// `isCut` stands in for the reader's rule: 40+ characters without closing punctuation.
+const isCut = (text) => text.length >= 40 && !/[.?!”"]$/.test(text);
+const long = '이 문단은 문장부호 없이 끝나는 충분히 긴 문단이라서 리더가 다음 문단과 이어 붙이려고 하는 문단';
+
+test('a break the user made after an unfinished paragraph gets a hard-break mark', () => {
+  const original = ['## 장', '', `${long} 그리고 이어지는 뒷부분입니다.`, '', '다음 문단.', ''].join('\n');
+  const edited = ['## 장', '', long, '', '그리고 이어지는 뒷부분입니다.', '', '다음 문단.', ''].join('\n');
+  const out = E.keepBreaks(original, edited, isCut);
+  assert.strictEqual(out.marked, 1);
+  assert.strictEqual(out.text.split('\n')[2], `${long}  `);
+  assert.strictEqual(out.text.replace(`${long}  `, long), edited); // nothing else changes
+});
+
+test('breaks that were already in the source are left alone', () => {
+  const original = ['## 장', '', long, '', '원래부터 따로 있던 문단.', ''].join('\n');
+  const out = E.keepBreaks(original, original.replace('원래부터', '원래부터'), isCut);
+  assert.strictEqual(out.marked, 0); assert.strictEqual(out.text, original);
+});
+
+test('finished paragraphs, headings, lists and code are never marked', () => {
+  const original = '## 장\n\n처음.\n';
+  const edited = ['## 장', '', '끝난 문장입니다.', '', '새 문단.', '', `- ${long}`, '', '뒤 문단', '', '```', long, '', 'code', '```', ''].join('\n');
+  const out = E.keepBreaks(original, edited, isCut);
+  assert.strictEqual(out.marked, 0); assert.strictEqual(out.text, edited);
+});
+
+test('a multi-line paragraph is judged as a whole and marked on its last line', () => {
+  const original = '## 장\n\n처음.\n';
+  const edited = ['## 장', '', '앞줄은 짧다', long, '', '새 문단.', ''].join('\n');
+  const out = E.keepBreaks(original, edited, isCut);
+  assert.strictEqual(out.marked, 1);
+  assert.ok(out.text.split('\n')[3].endsWith('  ')); assert.ok(!out.text.split('\n')[2].endsWith(' '));
+});
+
 console.log(`${passed} passed`);

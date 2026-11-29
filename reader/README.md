@@ -52,7 +52,7 @@
 
 ## 주석
 
-문장을 드래그하면 색 4개, 메모, AI(묻기), 복사가 뜹니다. 주석 카드는 14pt Pretendard로 보입니다. 메모에 `#태그`를 쓰면 패널에서 태그로 거를 수 있습니다. 패널 아래에서 Markdown·JSON으로 내보내고 JSON을 가져옵니다.
+문장을 드래그하면 색 4개, 메모, 복사, AI(묻기)가 뜹니다. 본문뿐 아니라 장 제목과 소제목도 칠할 수 있습니다. 주석 카드는 14pt Pretendard로 보입니다. 패널 아래에서 Markdown·JSON으로 내보내고 JSON을 가져옵니다.
 
 ## AI 문답
 
@@ -66,6 +66,7 @@
 
 1. 읽던 장에서 본문 위 **편집** 버튼(또는 `E`)을 누릅니다. 그 장이 편집기로 바뀌고, 보던 문단이 편집기 맨 위에 그대로 옵니다. 편집을 끝낼 때도 편집기에서 보던 자리로 읽기 화면이 돌아옵니다.
 2. 렌더링된 모양 그대로 고칩니다. 커서가 들어간 곳만 Markdown 기호(`**`, `##`, `$$`)가 보입니다. 수식·표는 블록을 누르면 원문과 미리보기가 같이 열립니다. 툴바 끝 버튼으로 원문 보기와 오갈 수 있습니다.
+   - 문단 나누기: 읽기 화면은 문장부호 없이 끝난 긴 문단(40자 이상)을 쪽 경계에서 끊긴 것으로 보고 다음 문단과 이어 붙입니다. 편집기에서 직접 나눈 자리는 저장할 때 그 줄 끝에 공백 두 칸(Markdown의 줄바꿈 표시)을 붙여 두고, 읽기 화면은 그 자리를 다시 잇지 않습니다. `“…” — 『출처』`처럼 출처로 끝나는 문단도 잇지 않습니다
 3. 편집 중에는 **편집** 버튼 자리에 "편집 중" 표시, 저장 상태, "변경 보기", "저장", "편집 끝" 버튼이 나옵니다. `Ctrl+S`로도 저장합니다. "변경 보기"로 저장될 줄을 먼저 볼 수 있습니다.
 
 - 저장은 책 폴더의 `{title}.md`에 합니다("폴더 열기"로 연 경우). 고치지 않은 줄은 한 글자도 바뀌지 않습니다.
@@ -85,6 +86,21 @@
 | To Google Drive | EPUB을 내려받고, 정해 둔 Drive 폴더를 정해 둔 계정으로 새 창에 엽니다. 내려받은 파일을 그 창에 끌어다 놓습니다. PC용 Google Drive 폴더를 골라 두었으면 새 창 없이 그 폴더에 바로 저장합니다 |
 
 웹 페이지는 메일에 파일을 붙이거나 Kindle·Drive에 직접 올릴 수 없어서, To Kindle과 "웹에서 올리기"는 마지막에 첨부하거나 끌어다 놓는 한 번이 남습니다.
+
+Google로 바로 보내기 (끌어다 놓기 없이):
+
+Google OAuth 클라이언트 ID를 넣으면 To Kindle은 Gmail로 바로 발송하고, To Google Drive는 정해 둔 폴더에 바로 올립니다.
+
+1. Google Cloud 콘솔에서 프로젝트를 만들고 Google Drive API와 Gmail API를 켭니다
+2. Google Auth Platform에서 동의 화면을 만들고(External, Testing), Test users에 쓸 계정을 넣습니다
+3. Clients에서 "Web application" 클라이언트를 만들고 Authorized JavaScript origins에 리더를 여는 주소를 넣습니다: 배포 주소와 `http://localhost:8765`
+4. 클라이언트 ID(`….apps.googleusercontent.com`)를 `config.local.js`의 `google.clientId`에 적거나, 메뉴의 "To Kindle 설정"·"To Google Drive 설정"에 넣습니다
+
+- 파일로 연 화면(`file://`)에서는 Google 로그인이 되지 않습니다. 이 PC에서는 `python reader/serve.py`로 띄운 `http://localhost:8765`에서 씁니다(이 PC에서만 접속됨)
+- 처음 보낼 때 로그인 창이 뜨고 권한을 묻습니다: 메일 보내기(`gmail.send`), 이 앱이 만든 Drive 파일 다루기(`drive.file`). 메일 읽기나 Drive 열람 권한은 요청하지 않습니다
+- 정해 둔 Drive 폴더에 `drive.file` 권한으로 쓸 수 없으면 그때는 파일을 내려받고, 다음에 누를 때 Drive 전체 권한을 요청합니다
+- 같은 이름의 파일을 이 앱이 올린 적이 있으면 새로 만들지 않고 그 파일을 바꿉니다
+- 보내지 못하면 EPUB을 내려받고 이유를 알려 줍니다. 클라이언트 ID가 없으면 아래의 새 창 방식으로 동작합니다
 
 To Google Drive 폴더 정하기:
 
@@ -110,6 +126,19 @@ EPUB: Pretendard(보통·굵게)를 파일에 넣고 기본 글꼴로 지정합�
 
 PDF: A5, 본문 10.5pt Pretendard. 글꼴이 파일에 들어가므로 어느 기기에서나 같은 모양입니다. 글자 크기는 바꿀 수 없습니다. 인쇄 창의 여백은 "기본값", 배율은 100%로 두세요.
 
+## 웹에 올리기 (Vercel)
+
+```
+python reader/deploy.py            # 운영 주소로 배포
+python reader/deploy.py --preview  # 미리보기 배포
+```
+
+- 앱 파일 11개만 올립니다(`deploy.py`의 `APP_FILES`). 임시 폴더에 그 파일만 복사해 거기서 배포하므로 서재의 책, 주석 파일, `config.local.js`는 올라갈 수 없습니다
+- 올린 뒤 배포의 파일 목록을 다시 읽어 허용 목록과 비교하고, 다른 파일이 있으면 그 배포를 지웁니다
+- `reader` 폴더에서 `vercel deploy`를 직접 실행하지 마세요. `.vercelignore`가 책 폴더를 막지 못한 적이 있습니다(2026-11-29)
+- 처음 한 번: `vercel login`, `reader` 폴더에서 `vercel link`
+- 배포본에는 책이 없습니다. PC의 Chrome에서는 "서재 폴더 연결"이나 "폴더 열기"로 PC의 책을 읽습니다. 책을 서버에 두려면 접근 보호가 먼저 필요합니다([KINDLE.md](KINDLE.md) §4.1)
+
 ## 파일
 
 | 파일 | 역할 |
@@ -120,9 +149,12 @@ PDF: A5, 본문 10.5pt Pretendard. 글꼴이 파일에 들어가므로 어느 �
 | `editor.js` | 편집 모드, 블록 단위 저장, 원본 보호 |
 | `epub.js` | EPUB 만들기 (목차, Pretendard 포함, 수식 SVG) |
 | `export.js` | Export 메뉴: EPUB, PDF, To Kindle, To Google Drive |
-| `config.example.js` | 개인 기본값(To Kindle 주소, Drive 폴더·계정) 예시. `config.local.js`로 복사해 씀 |
+| `google.js` | Google 로그인, Drive 업로드, Gmail 발송 |
+| `serve.py` | 이 PC에서만 접속되는 로컬 서버 (`http://localhost:8765`) |
+| `config.example.js` | 개인 기본값(To Kindle 주소, Drive 폴더·계정, Google 클라이언트 ID) 예시. `config.local.js`로 복사해 씀 |
 | `library.js` | 서재: 연결한 폴더나 `library/index.json`의 책 목록 |
 | `library.py` | 서재에 책 복사, `library/index.json` 만들기 |
+| `deploy.py` | Vercel 배포: 앱 파일만 골라 올리고 결과를 검사 |
 | `library/` | 서재 폴더. 책은 git에 올리지 않음 |
 | `tests/editor_merge.test.js` | 블록 단위 저장 테스트 (`node reader/tests/editor_merge.test.js`) |
 | `SPEC.md` | 기획·스펙·결정 사항·남은 일 |

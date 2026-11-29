@@ -226,8 +226,6 @@ mark.hl.has-note.has-ai::after { content:"✎✦"; }
 .note-card .where { margin:5px 0 8px; color:#b54708; font-size:1em; }
 .note-card .memo { display:block; width:100%; min-height:30px; padding:6px 8px; border:1px solid transparent; border-radius:6px; resize:none; overflow:hidden; background:var(--paper); color:var(--ink); font:inherit; font-size:1em; font-family:var(--sans); line-height:1.6; }
 .note-card .memo:focus { border-color:var(--green); outline:0; background:var(--surface); }
-.note-card .tags { display:flex; flex-wrap:wrap; gap:4px 8px; margin-top:4px; color:var(--green); font-size:1em; font-weight:700; }
-.note-card .tags:empty { display:none; }
 .turn { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:baseline; gap:2px 8px; margin-top:9px; padding-top:9px; border-top:1px dashed var(--line); }
 .turn > :not(.who) { grid-column:2; }
 .who { align-self:baseline; min-width:2em; padding:1px 6px; border-radius:4px; background:var(--line); color:var(--ink); font-size:1em; line-height:1.7; font-weight:700; text-align:center; }

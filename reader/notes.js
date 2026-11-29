@@ -9,7 +9,7 @@
   const ui = {
     toggle: $('#notes-toggle'), badge: $('#notes-badge'), panel: $('#notes-panel'), count: $('#notes-count'), close: $('#notes-close'),
     status: $('#save-status'), scopeAll: $('#scope-all'), scopePage: $('#scope-page'),
-    color: $('#filter-color'), kind: $('#filter-kind'), tag: $('#filter-tag'), search: $('#notes-search'), list: $('#notes-list'),
+    color: $('#filter-color'), kind: $('#filter-kind'), search: $('#notes-search'), list: $('#notes-list'),
     exportMd: $('#export-md'), exportJson: $('#export-json'), importJson: $('#import-json'), importInput: $('#import-input'),
     bar: $('#hl-bar'), barMemo: $('#hl-bar-memo'), barAsk: $('#hl-bar-ask'), barCopy: $('#hl-bar-copy'), barDelete: $('#hl-bar-delete'),
     settingsButton: $('#settings-button'), settings: $('#settings'), settingsHint: $('#settings-hint'), key: $('#ai-key'), remember: $('#ai-remember'),
@@ -40,7 +40,6 @@
 
   const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const find = (id) => N.list.find((item) => item.id === id);
-  const tagsOf = (note) => [...new Set((note || '').match(/#[0-9A-Za-z가-힣_]+/g) || [])];
   const notesFileName = () => `${state.sourceName.replace(/\.[^.]+$/, '')}.notes.json`;
   const hashText = (text) => { let h = 5381; for (let i = 0; i < text.length; i += 1) h = ((h << 5) + h + text.charCodeAt(i)) >>> 0; return h.toString(16); };
 
@@ -49,13 +48,22 @@
   /** Numbers the blocks under each heading. The same numbering is used on screen and off screen. */
   function tagBlocks(container, pageIndex) {
     let owner = state.book.pages[pageIndex].node.id; let index = 0;
+    const title = container.querySelector('.page-head .page-title');
+    if (title) { title.dataset.owner = owner; title.dataset.head = '1'; }
     for (const el of container.children) {
       if (el.classList.contains('page-head')) continue;
-      if (el.dataset.node) { owner = el.dataset.node; index = 0; continue; }
+      if (el.dataset.node) { owner = el.dataset.node; index = 0; el.dataset.owner = owner; el.dataset.head = '1'; continue; }
       el.dataset.owner = owner; el.dataset.block = index; index += 1;
     }
   }
+  // A heading is anchored as block HEAD of its own section, so the numbers of the blocks under it stay as they were.
+  const HEAD = -1;
   const blocksIn = (container, owner) => [...container.querySelectorAll('[data-block]')].filter((el) => el.dataset.owner === owner);
+  const headIn = (container, owner) => [...container.querySelectorAll('[data-head]')].find((el) => el.dataset.owner === owner) || null;
+  /** The elements an anchor part may sit in, its own one first: the section's heading for HEAD, else its blocks. */
+  const candidates = (container, part) => (part.block === HEAD ? [headIn(container, part.node)].filter(Boolean) : blocksIn(container, part.node));
+  const exactEl = (container, part) => (part.block === HEAD ? headIn(container, part.node) : blocksIn(container, part.node)[part.block]);
+  const blockNumber = (el) => (el.dataset.head ? HEAD : Number(el.dataset.block));
   const marksOf = (id) => [...app.content.querySelectorAll('mark.hl')].filter((mark) => mark.dataset.hl === id);
 
   const inert = document.implementation.createHTMLDocument('');
@@ -98,10 +106,10 @@
   }
   function paint(annotation) {
     for (const part of annotation.anchor) {
-      const blocks = blocksIn(app.content, part.node); if (!blocks.length) continue;
-      let el = blocks[part.block]; let start = part.start;
+      const blocks = candidates(app.content, part); if (!blocks.length) continue;
+      let el = exactEl(app.content, part); let start = part.start;
       if (!el || el.textContent.slice(start, start + part.text.length) !== part.text) {
-        el = [blocks[part.block], ...blocks].find((block) => block && block.textContent.includes(part.text));
+        el = [el, ...blocks].find((block) => block && block.textContent.includes(part.text));
         if (!el) continue;
         start = el.textContent.indexOf(part.text);
       }
@@ -142,9 +150,9 @@
     for (const annotation of onPage) {
       let under = null;
       for (const part of annotation.anchor) {
-        const blocks = blocksIn(container, part.node); let block = blocks[part.block]; let start = part.start;
+        const blocks = candidates(container, part); let block = exactEl(container, part); let start = part.start;
         if (!block || block.textContent.slice(start, start + part.text.length) !== part.text) {
-          const hit = [blocks[part.block], ...blocks].find((b) => b && b.textContent.includes(part.text));
+          const hit = [block, ...blocks].find((b) => b && b.textContent.includes(part.text));
           if (hit) { block = hit; start = hit.textContent.indexOf(part.text); } else start = -1;
         }
         if (!block) continue;
@@ -168,9 +176,10 @@
         }
         box.appendChild(ai);
       }
-      (tail.get(under) || under).after(box); tail.set(under, box); boxes += 1;
+      const anchorEl = under.closest('.page-head') || under; // a box never goes inside the page header
+      (tail.get(anchorEl) || anchorEl).after(box); tail.set(anchorEl, box); boxes += 1;
     }
-    container.querySelectorAll('[data-owner]').forEach((node) => { node.removeAttribute('data-owner'); node.removeAttribute('data-block'); });
+    container.querySelectorAll('[data-owner]').forEach((node) => { node.removeAttribute('data-owner'); node.removeAttribute('data-block'); node.removeAttribute('data-head'); });
     return { marked, boxes };
   }
   reader.notes = { annotateForExport, count: () => (N.bookId === state.bookId ? N.list.length : 0) };
@@ -180,18 +189,18 @@
   /** Re-locates every anchor against the current text. Returns how many annotations could not be placed. */
   function reanchorAll() {
     const pages = state.book.pages.map((_, index) => offscreenPage(index));
-    const allBlocks = pages.flatMap((box) => [...box.querySelectorAll('[data-block]')]);
-    const place = (part, el, at) => { part.node = el.dataset.owner; part.block = Number(el.dataset.block); part.start = at; part.end = at + part.text.length; };
+    const allBlocks = pages.flatMap((box) => [...box.querySelectorAll('[data-block], [data-head]')]);
+    const place = (part, el, at) => { part.node = el.dataset.owner; part.block = blockNumber(el); part.start = at; part.end = at + part.text.length; };
     let lost = 0;
     for (const annotation of N.list) {
       let missing = false;
       for (const part of annotation.anchor) {
         const node = state.book.byId.get(part.node);
-        const own = node ? blocksIn(pages[node.pageIndex], part.node) : [];
-        const exact = own[part.block];
+        const own = node ? candidates(pages[node.pageIndex], part) : [];
+        const exact = node ? exactEl(pages[node.pageIndex], part) : null;
         if (exact && exact.textContent.slice(part.start, part.start + part.text.length) === part.text) continue;
         const context = `${part.before || ''}${part.text}${part.after || ''}`;
-        const samePage = node ? [...pages[node.pageIndex].querySelectorAll('[data-block]')] : [];
+        const samePage = node ? [...pages[node.pageIndex].querySelectorAll('[data-block], [data-head]')] : [];
         const hit = own.find((el) => el.textContent.includes(part.text))
           || samePage.find((el) => el.textContent.includes(context)) || samePage.find((el) => el.textContent.includes(part.text))
           || allBlocks.find((el) => el.textContent.includes(context)) || allBlocks.find((el) => el.textContent.includes(part.text));
@@ -210,7 +219,7 @@
     const selection = window.getSelection();
     if (!state.book || !selection.rangeCount || selection.isCollapsed) return [];
     const range = selection.getRangeAt(0); const parts = [];
-    for (const block of app.content.querySelectorAll('[data-block]')) {
+    for (const block of app.content.querySelectorAll('[data-block], [data-head]')) {
       if (!range.intersectsNode(block)) continue;
       const inner = document.createRange(); inner.selectNodeContents(block);
       if (range.compareBoundaryPoints(Range.START_TO_START, inner) > 0) inner.setStart(range.startContainer, range.startOffset);
@@ -219,7 +228,7 @@
       const text = inner.toString();
       if (!text.trim()) continue;
       const start = before.toString().length; const whole = block.textContent;
-      parts.push({ node: block.dataset.owner, block: Number(block.dataset.block), start, end: start + text.length, text,
+      parts.push({ node: block.dataset.owner, block: blockNumber(block), start, end: start + text.length, text,
         before: whole.slice(Math.max(0, start - 20), start), after: whole.slice(start + text.length, start + text.length + 20) });
     }
     return parts;
@@ -234,7 +243,7 @@
     if (annotation) { if (color && annotation.color !== color) { annotation.color = color; touch(annotation); decorate(annotation); } }
     else {
       const now = Date.now();
-      annotation = { id: newId(), anchor: parts, quote: parts.map((part) => part.text).join(' ').replace(/\s+/g, ' ').trim(), color, note: '', tags: [], thread: [], createdAt: now, updatedAt: now };
+      annotation = { id: newId(), anchor: parts, quote: parts.map((part) => part.text).join(' ').replace(/\s+/g, ' ').trim(), color, note: '', thread: [], createdAt: now, updatedAt: now };
       N.list.push(annotation); touch(annotation); paint(annotation);
     }
     if (color) N.lastColor = color;
@@ -284,7 +293,7 @@
   /* ---------- Panel ---------- */
 
   const cardOf = (id) => [...ui.list.querySelectorAll('.note-card')].find((card) => card.dataset.id === id);
-  function resetFilters() { N.scope = 'all'; ui.color.value = ''; ui.kind.value = ''; ui.tag.value = ''; ui.search.value = ''; }
+  function resetFilters() { N.scope = 'all'; ui.color.value = ''; ui.kind.value = ''; ui.search.value = ''; }
 
   function setPanel(open, persist = true) {
     ui.panel.hidden = !open; ui.toggle.setAttribute('aria-pressed', String(open));
@@ -302,7 +311,6 @@
       .filter((a) => N.scope !== 'page' || here.has(a.anchor[0].node))
       .filter((a) => !ui.color.value || (a.color || 'none') === ui.color.value)
       .filter((a) => !ui.kind.value || (ui.kind.value === 'memo' ? Boolean(a.note && a.note.trim()) : a.thread.length > 0))
-      .filter((a) => !ui.tag.value || a.tags.includes(ui.tag.value))
       .filter((a) => !query || `${a.quote} ${a.note} ${a.thread.map((turn) => turn.text).join(' ')}`.toLowerCase().includes(query))
       .sort((a, b) => { const x = rank(a); const y = rank(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
   }
@@ -335,8 +343,7 @@
       `<header><button class="quote" type="button" data-go${node && !annotation.lost ? '' : ' disabled'}>${esc(quoted(annotation.quote))}</button>` +
       `<button class="remove" type="button" data-remove aria-label="주석 삭제">×</button></header>` +
       `${annotation.lost || !node ? '<div class="where">원문에서 위치를 찾지 못함</div>' : ''}` +
-      `<textarea class="memo" data-memo rows="1" placeholder="메모 · #태그" aria-label="메모">${esc(annotation.note || '')}</textarea>` +
-      `<div class="tags">${annotation.tags.map((tag) => `<span>${esc(tag)}</span>`).join(' ')}</div>` +
+      `<textarea class="memo" data-memo rows="1" placeholder="메모" aria-label="메모">${esc(annotation.note || '')}</textarea>` +
       `<div class="thread">${annotation.thread.map((turn, index) => turnHtml(annotation, turn, index)).join('')}` +
       (live ? `<div class="turn user"><span class="who">Q</span><div class="answer"><p>${esc(live.question)}</p></div></div>` +
         `<div class="turn ai live"><span class="who ai">AI</span><div class="answer" data-live>${paragraphs(live.text || '답을 기다리는 중…')}</div>` +
@@ -353,9 +360,6 @@
     const list = visibleList();
     ui.badge.textContent = N.list.length || ''; ui.count.textContent = list.length === N.list.length ? (N.list.length || '') : `${list.length} / ${N.list.length}`;
     ui.scopeAll.setAttribute('aria-pressed', String(N.scope === 'all')); ui.scopePage.setAttribute('aria-pressed', String(N.scope === 'page'));
-    const tags = [...new Set(N.list.flatMap((a) => a.tags))].sort(); const chosen = ui.tag.value;
-    ui.tag.innerHTML = `<option value="">태그 전체</option>${tags.map((tag) => `<option value="${esc(tag)}">${esc(tag)}</option>`).join('')}`;
-    ui.tag.value = tags.includes(chosen) ? chosen : '';
     ui.exportMd.disabled = ui.exportJson.disabled = !N.list.length;
     ui.list.innerHTML = list.length ? list.map(cardHtml).join('')
       : `<p class="empty-copy">${N.list.length ? '조건에 맞는 주석이 없습니다.' : '본문에서 문장을 드래그한 뒤 색을 고르거나, 메모·AI에게 묻기를 누르면 여기에 모입니다.'}</p>`;
@@ -429,7 +433,7 @@
   }
 
   const validAnnotation = (a) => a && typeof a.id === 'string' && Array.isArray(a.anchor) && a.anchor.length && a.anchor.every((part) => part && typeof part.text === 'string');
-  const normalize = (a) => ({ ...a, quote: a.quote || a.anchor.map((part) => part.text).join(' '), color: COLORS.includes(a.color) ? a.color : null, note: a.note || '', tags: tagsOf(a.note), thread: Array.isArray(a.thread) ? a.thread : [], updatedAt: a.updatedAt || a.createdAt || 0 });
+  const normalize = ({ tags, ...a }) => ({ ...a, quote: a.quote || a.anchor.map((part) => part.text).join(' '), color: COLORS.includes(a.color) ? a.color : null, note: a.note || '', thread: Array.isArray(a.thread) ? a.thread : [], updatedAt: a.updatedAt || a.createdAt || 0 });
 
   /** Keeps the newest copy of every annotation; a deletion wins when it is newer than the copy. */
   function mergeDocs(...docs) {
@@ -739,7 +743,7 @@
   ui.close.addEventListener('click', () => { setPanel(false); ui.toggle.focus(); });
   ui.scopeAll.addEventListener('click', () => { N.scope = 'all'; renderList(); });
   ui.scopePage.addEventListener('click', () => { N.scope = 'page'; renderList(); });
-  [ui.color, ui.kind, ui.tag].forEach((select) => select.addEventListener('change', renderList));
+  [ui.color, ui.kind].forEach((select) => select.addEventListener('change', renderList));
   ui.search.addEventListener('input', renderList);
   ui.status.addEventListener('click', () => { if (N.fileState === 'local') enableFileSave(); else if (N.fileState === 'error') persist(); });
   ui.exportMd.addEventListener('click', exportMarkdown);
@@ -764,15 +768,14 @@
       touch(annotation); renderList();
     } else if (on('[data-to-memo]')) {
       const turn = annotation.thread[Number(on('[data-to-memo]').dataset.toMemo)];
-      annotation.note = `${annotation.note ? `${annotation.note.trim()}\n\n` : ''}${turn.text}`; annotation.tags = tagsOf(annotation.note);
+      annotation.note = `${annotation.note ? `${annotation.note.trim()}\n\n` : ''}${turn.text}`;
       touch(annotation); decorate(annotation); renderList(); notify('답을 메모로 복사했습니다. 메모에서 고쳐 쓸 수 있습니다.');
     }
   });
   ui.list.addEventListener('input', (event) => {
     const card = event.target.closest('.note-card'); const annotation = card && find(card.dataset.id); if (!annotation) return;
     if (event.target.matches('[data-memo]')) {
-      annotation.note = event.target.value; annotation.tags = tagsOf(annotation.note); touch(annotation); decorate(annotation); autoGrow(event.target);
-      card.querySelector('.tags').innerHTML = annotation.tags.map((tag) => `<span>${esc(tag)}</span>`).join(' ');
+      annotation.note = event.target.value; touch(annotation); decorate(annotation); autoGrow(event.target);
     } else if (event.target.matches('[data-ask]')) N.drafts.set(annotation.id, event.target.value);
   });
   ui.list.addEventListener('keydown', (event) => {

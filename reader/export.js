@@ -19,9 +19,13 @@ const YeobaekExport = (() => {
     driveLocalPick: $('#drive-local-pick'), driveLocalClear: $('#drive-local-clear'), driveSave: $('#drive-save'), driveCancel: $('#drive-cancel'),
     kindleNote: $('#export-kindle-note'), kindleDialog: $('#kindle-settings'), kindleMethod: $('#kindle-method'), kindleSender: $('#kindle-sender'), kindleReceiver: $('#kindle-receiver'),
     kindleSave: $('#kindle-save'), kindleCancel: $('#kindle-cancel'),
+    kindleClient: $('#kindle-client'), kindleClientNote: $('#kindle-client-note'), driveClient: $('#drive-client'), driveClientNote: $('#drive-client-note'),
   };
   if (!ui.button || !ui.menu) return null;
 
+  const G = typeof YeobaekGoogle !== 'undefined' ? YeobaekGoogle : null;
+  /** Whether files can go straight to Google (client ID set, page served over http). */
+  const direct = () => !!(G && G.available());
   const KINDLE_URL = 'https://www.amazon.com/sendtokindle';
   const DRIVE_URL = 'https://drive.google.com/drive/my-drive';
   const DRIVE_KEY = 'export-drive';
@@ -80,6 +84,20 @@ const YeobaekExport = (() => {
     if (tab) { try { tab.opener = null; } catch { /* already detached */ } }
     return !!tab;
   }
+  // The Google client ID is one value shown in both settings dialogs.
+  function fillClientId(input, note) {
+    input.value = G ? G.settings().clientId : '';
+    note.textContent = !G ? '' : !G.served ? '지금은 파일로 연 화면(file://)이라 바로 보내기를 쓸 수 없습니다. 배포 주소나 http://localhost:8765 로 여세요.'
+      : G.available() ? '클라이언트 ID가 있어 Google로 바로 보냅니다.' : '비워 두면 새 창을 여는 방식으로 보냅니다.';
+  }
+  function saveClientId(input) {
+    const value = input.value.trim();
+    if (value && G && !G.validClientId(value)) { notify('클라이언트 ID는 …apps.googleusercontent.com 으로 끝나야 합니다.'); input.focus(); return false; }
+    store.set('google', { clientId: value });
+    if (G && G.available()) G.load().catch(() => {});
+    return true;
+  }
+
   // How the book reaches the Kindle. Defaults come from config.local.js (kept out of git because it
   // holds mail addresses); the settings dialog overrides them in this browser.
   const GMAIL_LIMIT = 25 * 1048576;
@@ -100,10 +118,33 @@ const YeobaekExport = (() => {
   }
   function refreshKindle() {
     const k = kindleSettings();
-    ui.kindleNote.textContent = k.method === 'email' ? `EPUB을 내려받고 ${k.receiver}로 보낼 메일 열기` : 'EPUB을 내려받고 Send to Kindle 열기';
+    ui.kindleNote.textContent = k.method !== 'email' ? 'EPUB을 내려받고 Send to Kindle 열기'
+      : direct() ? `${k.receiver}로 EPUB을 바로 보내기` : `EPUB을 내려받고 ${k.receiver}로 보낼 메일 열기`;
+  }
+  /** Mails the EPUB to the Kindle address through Gmail, with no window to fill in. */
+  async function mailToKindle(k) {
+    let accessToken;
+    try { accessToken = await G.token(G.SCOPES.mail, k.sender); } catch (error) { notify(`Google 로그인: ${error.message}`); return { error: error.message }; }
+    const result = await YeobaekEpub.build();
+    if (!result || !result.blob) return result;
+    if (result.bytes > GMAIL_LIMIT) {
+      YeobaekEpub.download(result.blob, result.name);
+      notify(`${result.name}은 ${(result.bytes / 1048576).toFixed(0)}MB라 Gmail 첨부 한도(25MB)를 넘어 내려받았습니다. To Kindle 설정에서 ‘Send to Kindle 웹’으로 바꾸세요.`);
+      return { ...result, sent: false };
+    }
+    try {
+      await G.gmailSend({ accessToken, from: k.sender, to: k.receiver, subject: state.book.title, text: `${state.book.title} (Markdown Reader)`, blob: result.blob, name: result.name });
+    } catch (error) {
+      YeobaekEpub.download(result.blob, result.name);
+      notify(`메일을 보내지 못해 ${result.name}을 내려받았습니다: ${error.message}`);
+      return { ...result, sent: false, error: error.message };
+    }
+    notify(`${k.receiver}로 ${result.name}을 보냈습니다 (${result.summary}). Kindle에 나타나기까지 몇 분 걸립니다.`);
+    return { ...result, sent: true, method: 'gmail-api' };
   }
   async function toKindle() {
     const k = kindleSettings(); const byMail = k.method === 'email';
+    if (byMail && direct()) return mailToKindle(k);
     const opened = openTab(byMail ? gmailCompose(k, state.book.title) : KINDLE_URL);
     const result = await YeobaekEpub.build();
     if (!result || !result.blob) return result;
@@ -118,6 +159,7 @@ const YeobaekExport = (() => {
   function openKindleSettings() {
     const k = kindleSettings();
     ui.kindleMethod.value = k.method; ui.kindleSender.value = k.sender; ui.kindleReceiver.value = k.receiver;
+    fillClientId(ui.kindleClient, ui.kindleClientNote);
     ui.kindleDialog.showModal();
   }
   ui.kindleCancel.addEventListener('click', () => ui.kindleDialog.close());
@@ -125,8 +167,9 @@ const YeobaekExport = (() => {
     const sender = ui.kindleSender.value.trim(); const receiver = ui.kindleReceiver.value.trim(); const method = ui.kindleMethod.value;
     if (method === 'email' && !validMail(receiver)) { notify('받는 Kindle 주소를 확인하세요 (예: 이름@kindle.com).'); ui.kindleReceiver.focus(); return; }
     if (sender && !validMail(sender)) { notify('보내는 Gmail 주소를 확인하세요.'); ui.kindleSender.focus(); return; }
+    if (!saveClientId(ui.kindleClient)) return;
     store.set('kindle', { method, sender, receiver });
-    ui.kindleDialog.close(); refreshKindle();
+    ui.kindleDialog.close(); refreshKindle(); refreshDrive();
     notify('To Kindle 설정을 이 브라우저에 저장했습니다.');
   });
 
@@ -154,6 +197,7 @@ const YeobaekExport = (() => {
     E.drive = window.showDirectoryPicker ? await handles.get(DRIVE_KEY) : null;
     const d = driveSettings();
     ui.driveNote.textContent = E.drive ? `‘${E.drive.name}’ 폴더에 EPUB 저장`
+      : direct() ? `Drive ${driveFolderId(d.folder) ? '폴더' : '내 드라이브'}에 EPUB을 바로 올리기${d.account ? ` (${d.account})` : ''}`
       : driveFolderId(d.folder) ? `EPUB을 내려받고 Drive 폴더 열기${d.account ? ` (${d.account})` : ''}` : 'EPUB을 내려받고 Google Drive 열기';
   }
   async function writeInto(dir, result) {
@@ -175,6 +219,7 @@ const YeobaekExport = (() => {
     await refreshDrive();
     if (E.drive) return saveToDriveFolder(E.drive);
     const d = driveSettings();
+    if (direct()) return uploadToDrive(d);
     const opened = openTab(driveUrl(d));
     const result = await YeobaekEpub.build();
     if (!result || !result.blob) return result;
@@ -182,6 +227,32 @@ const YeobaekExport = (() => {
     const where = driveFolderId(d.folder) ? 'Drive 폴더 창' : 'Google Drive 창';
     notify(opened ? `${result.name}을 내려받았습니다. 열린 ${where}에 끌어다 놓으세요.` : `${result.name}을 내려받았습니다. 새 창이 막혔습니다. 팝업을 허용하고 다시 누르세요.`);
     return { ...result, opened };
+  }
+  /**
+   * Uploads the EPUB with the Drive API. It starts with the narrow permission (files this app made).
+   * If the chosen folder cannot be written that way, the next try asks for full Drive access instead.
+   */
+  async function uploadToDrive(d) {
+    const folderId = driveFolderId(d.folder);
+    const wide = !!folderId && store.get('driveWide', '') === folderId;
+    let accessToken;
+    try { accessToken = await G.token(wide ? G.SCOPES.driveAll : G.SCOPES.driveFile, d.account); } catch (error) { notify(`Google 로그인: ${error.message}`); return { error: error.message }; }
+    const result = await YeobaekEpub.build();
+    if (!result || !result.blob) return result;
+    try {
+      const file = await G.driveUpload({ accessToken, blob: result.blob, name: result.name, folderId });
+      notify(`Google Drive에 ${result.name}을 ${file.replaced ? '새 판으로 바꿨습니다' : '올렸습니다'} (${result.summary}).`);
+      return { ...result, uploaded: true, replaced: !!file.replaced, fileId: file.id, link: file.webViewLink };
+    } catch (error) {
+      YeobaekEpub.download(result.blob, result.name);
+      if (error.folderDenied && !wide) {
+        store.set('driveWide', folderId);
+        notify(`이 폴더는 ‘앱이 만든 파일’ 권한으로 쓸 수 없어 ${result.name}을 내려받았습니다. To Google Drive를 다시 누르면 Drive 전체 권한을 요청해 올립니다.`);
+        return { ...result, uploaded: false, needsWide: true };
+      }
+      notify(`Drive에 올리지 못해 ${result.name}을 내려받았습니다: ${error.message}`);
+      return { ...result, uploaded: false, error: error.message };
+    }
   }
   function showDriveLocal() {
     ui.driveLocal.textContent = E.drive ? `PC 폴더 ‘${E.drive.name}’에 바로 저장합니다.` : 'PC 폴더를 정하지 않았습니다. Drive 폴더를 새 창으로 엽니다.';
@@ -191,6 +262,7 @@ const YeobaekExport = (() => {
     await refreshDrive();
     const d = driveSettings();
     ui.driveFolder.value = d.folder; ui.driveAccount.value = d.account;
+    fillClientId(ui.driveClient, ui.driveClientNote);
     showDriveLocal();
     ui.driveDialog.showModal();
   }
@@ -205,8 +277,9 @@ const YeobaekExport = (() => {
     const folder = ui.driveFolder.value.trim(); const account = ui.driveAccount.value.trim();
     if (folder && !driveFolderId(folder)) { notify('Drive 폴더 주소를 확인하세요 (…/drive/folders/… 형태).'); ui.driveFolder.focus(); return; }
     if (account && !validMail(account)) { notify('Google 계정 주소를 확인하세요.'); ui.driveAccount.focus(); return; }
+    if (!saveClientId(ui.driveClient)) return;
     store.set('drive', { folder, account });
-    ui.driveDialog.close(); await refreshDrive();
+    ui.driveDialog.close(); await refreshDrive(); refreshKindle();
     notify('To Google Drive 설정을 이 브라우저에 저장했습니다.');
   });
 
@@ -283,5 +356,5 @@ const YeobaekExport = (() => {
 
   function refreshNotesToggle() { const on = store.get('exportNotes', true); ui.notesToggle.textContent = `주석 포함: ${on ? '켬' : '끔'}`; ui.notesToggle.setAttribute('aria-checked', String(on)); }
   refreshDrive(); refreshKindle(); refreshNotesToggle();
-  return { toEpub: () => guarded(toEpub), toPdf: () => guarded(toPdf), toKindle: () => guarded(toKindle), toDrive: () => guarded(toDrive), preparePdf, donePdf, kindleSettings, driveSettings, driveUrl, state: E };
+  return { toEpub: () => guarded(toEpub), toPdf: () => guarded(toPdf), toKindle: () => guarded(toKindle), toDrive: () => guarded(toDrive), preparePdf, donePdf, kindleSettings, driveSettings, driveUrl, direct, state: E };
 })();

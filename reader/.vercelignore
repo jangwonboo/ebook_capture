@@ -1,7 +1,19 @@
-# Not deployed: captured books and personal settings must not go to a public address.
-library/*
+# Deploy with `python reader/deploy.py`, which uploads an allowlisted copy and checks the result.
+# This file is only a second line of defence for a plain `vercel deploy` run from this folder:
+# captured books, notes files and personal settings must never reach a public address.
+# (`library/*` alone did NOT keep the book folders out on 2026-11-29; hence the extra patterns.)
+library
+library/
+library/**
+**/assets/**
+*.notes.json
+*.epub
+*.pdf
 config.local.js
+.env*
+.vercel
 # Not needed to run the app
 *.md
-library.py
-tests/
+*.py
+tests
+tests/**

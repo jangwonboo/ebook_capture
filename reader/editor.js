@@ -148,7 +148,38 @@ const YeobaekEditor = (() => {
     return { text, changed, unmatched };
   }
 
-  return { splitBlocks, joinBlocks, splitUnits, blockKey, preserveSource };
+  /**
+   * The reader joins a paragraph that stops without sentence punctuation to the next one (a page break
+   * cut it). A break the user made in the editor must survive that, so the paragraph before it gets two
+   * trailing spaces, Markdown's hard break, which the reader reads as "this paragraph ends here".
+   * Only breaks that are not in `original` are marked, and only where `isCut` says the reader would merge.
+   */
+  function keepBreaks(original, edited, isCut) {
+    const plain = (line) => line.trim() !== '' && !/^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|>|\||!\[|<!--|\$\$|`{3,}|~{3,})/.test(line);
+    const breaks = (text) => {
+      const lines = text.split('\n'); const found = []; let fence = false;
+      for (let i = 0; i < lines.length; i += 1) {
+        if (/^\s*(`{3,}|~{3,})/.test(lines[i])) { fence = !fence; continue; }
+        if (fence || !plain(lines[i]) || i + 1 >= lines.length || lines[i + 1].trim() !== '') continue;
+        let j = i + 1; while (j < lines.length && lines[j].trim() === '') j += 1;
+        if (j < lines.length && plain(lines[j])) found.push([i, j]);
+      }
+      return { lines, found };
+    };
+    const before = breaks(original);
+    const known = new Set(before.found.map(([i, j]) => `${before.lines[i].trim()}\n${before.lines[j].trim()}`));
+    const now = breaks(edited); let marked = 0;
+    for (const [i, j] of now.found) {
+      if (known.has(`${now.lines[i].trim()}\n${now.lines[j].trim()}`) || /\S {2,}$/.test(now.lines[i])) continue;
+      let top = i; while (top > 0 && plain(now.lines[top - 1])) top -= 1;
+      const paragraph = now.lines.slice(top, i + 1).map((line) => line.trim()).join(' ');
+      if (!isCut(paragraph)) continue;
+      now.lines[i] = `${now.lines[i].replace(/\s+$/, '')}  `; marked += 1;
+    }
+    return { text: now.lines.join('\n'), marked };
+  }
+
+  return { splitBlocks, joinBlocks, splitUnits, blockKey, preserveSource, keepBreaks };
 })();
 
 if (typeof module === 'object' && module.exports) module.exports = YeobaekEditor;
@@ -159,7 +190,7 @@ if (typeof document !== 'undefined') (() => {
   const reader = typeof Yeobaek !== 'undefined' && Yeobaek.reader;
   if (!reader) return;
   const { state, els: app, hooks, notify, esc } = reader;
-  const { preserveSource } = YeobaekEditor;
+  const { preserveSource, keepBreaks } = YeobaekEditor;
 
   // Pinned Vditor build. Loaded on first use; move to reader/vendor/ for offline use (EDITOR.md §8.2).
   const VDITOR_CDN = 'https://unpkg.com/vditor@4.0.1';
@@ -365,6 +396,7 @@ if (typeof document !== 'undefined') (() => {
   function buildText() {
     const current = E.vd.getValue();
     const result = preserveSource(E.original, E.baseline, current);
+    if (result.changed || result.unmatched) result.text = keepBreaks(E.original, result.text, Yeobaek.isCutParagraph).text;
     const all = lines();
     const before = all.slice(0, E.range.start); const after = all.slice(Math.min(E.range.end, all.length));
     const text = [...before, result.text, ...after].join('\n');

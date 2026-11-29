@@ -44,7 +44,7 @@ const Yeobaek = (() => {
     const close = () => {
       if (!open) return;
       ensure();
-      if (open.type === 'paragraph') target.push({ type: 'paragraph', text: open.lines.join(' ').replace(/\s+/g, ' ') });
+      if (open.type === 'paragraph') target.push({ type: 'paragraph', text: open.lines.join(' ').replace(/\s+/g, ' '), hard: open.hard || undefined });
       else if (open.type === 'quote') {
         const paragraphs = open.lines.join('\n').split(/\n\s*\n/).map((part) => part.replace(/\s+/g, ' ').trim()).filter(Boolean);
         if (paragraphs.length) target.push({ type: 'quote', paragraphs });
@@ -98,6 +98,7 @@ const Yeobaek = (() => {
       if (open?.type === 'list') { open.items[open.items.length - 1] += ` ${line}`; continue; }
       if (open?.type !== 'paragraph') { close(); open = { type: 'paragraph', lines: [] }; }
       open.lines.push(line);
+      open.hard = /\S {2,}$/.test(raw); // two trailing spaces on the last line: this paragraph ends here (set by the editor)
     }
     close();
     if (code) { ensure(); target.push({ type: 'code', text: code.join('\n') }); }
@@ -110,6 +111,10 @@ const Yeobaek = (() => {
   /* ---- Repairing text that page breaks and OCR line breaks cut apart ---- */
 
   const ENDS_SENTENCE = /[.?!…。:;”"]["'”’」』》)\]]*$/;
+  // “…” — 『손자병법』 모공편: a source after a dash closes a paragraph even without a full stop.
+  const ENDS_ATTRIBUTION = /(^|[.?!…。”"’」』》)\]]\s*)[—―–]\s*[^—―–]{1,40}$/;
+  /** A paragraph of body-text length that stops without sentence punctuation was cut and continues in the next one. */
+  const isCutParagraph = (text) => text.length >= 40 && !ENDS_SENTENCE.test(text.replace(/\*+$/, '')) && !ENDS_ATTRIBUTION.test(text);
   const lettersOnly = (token) => token.replace(/[^0-9A-Za-z가-힣]/g, '');
 
   /**
@@ -175,8 +180,8 @@ const Yeobaek = (() => {
       for (const block of blocks) {
         if (block.type === 'insight') block.blocks = fold(block.blocks);
         const last = out[out.length - 1];
-        const cut = last && last.type === 'paragraph' && block.type === 'paragraph' && last.text.length >= 40 && !ENDS_SENTENCE.test(last.text.replace(/\*+$/, ''));
-        if (cut) last.text += glueFor(last.text, block.text, starts) + block.text; else out.push(block);
+        const cut = last && last.type === 'paragraph' && block.type === 'paragraph' && !last.hard && isCutParagraph(last.text);
+        if (cut) { last.text += glueFor(last.text, block.text, starts) + block.text; last.hard = block.hard; } else out.push(block);
       }
       return out;
     };
@@ -261,7 +266,7 @@ const Yeobaek = (() => {
     return { title, nodes, roots, pages, byId };
   }
 
-  return { PAGE_LEVEL, slugify, parseBook };
+  return { PAGE_LEVEL, slugify, parseBook, isCutParagraph };
 })();
 
 if (typeof module === 'object' && module.exports) module.exports = Yeobaek;

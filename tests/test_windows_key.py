@@ -161,3 +161,15 @@ def test_click_is_delivered_at_rect_ratio(monkeypatch: pytest.MonkeyPatch) -> No
     assert ("click", 810 + 1233, -2160 + 1138) in calls
     assert calls[-1] == ("move", 5, 6)  # pointer restored
     assert "via=click" in detail
+
+
+def test_click_key_takes_its_point_from_the_key_or_from_the_config() -> None:
+    """Both spellings of a click page turn end at one function (merge of two implementations)."""
+    from core.windows_util import click_point, is_click_key
+
+    assert is_click_key("click") and is_click_key(" Click:0.965,0.527 ")
+    assert not is_click_key("right") and not is_click_key("click:2,0.5")
+    assert click_point("click", 0.97, 0.5) == (0.97, 0.5)
+    assert click_point("click:0.1,0.2", 0.97, 0.5) == (0.1, 0.2)
+    assert click_point("click", 1.4, -0.2) == (1.0, 0.0)
+    assert click_point("wheeldown") is None

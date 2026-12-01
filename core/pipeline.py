@@ -184,7 +184,7 @@ def _send_page_turn_key(cfg: CaptureConfig, progress: ProgressFn | None) -> None
 
     if cfg.capture_mode == CAPTURE_MANUAL:
         notches = wu.wheel_notches_for_key(cfg.next_key)
-        point = wu.click_point_for_key(cfg.next_key)
+        point = wu.click_point(cfg.next_key, cfg.next_click_x_ratio, cfg.next_click_y_ratio)
         l, t, w, h = cfg.rect.as_tuple()
         if notches:
             pyautogui.scroll(notches, l + w // 2, t + h // 2)
@@ -206,6 +206,8 @@ def _send_page_turn_key(cfg: CaptureConfig, progress: ProgressFn | None) -> None
             capture_rect=(left, top, w, h),
             reader_focus_clicks=0,
             key_delivery=cfg.key_delivery,
+            click_x_ratio=cfg.next_click_x_ratio,
+            click_y_ratio=cfg.next_click_y_ratio,
         )
         _emit(progress, f"TARGET_KEY_SENT key={cfg.next_key!r} ok={ok} {detail}")
         if ok or attempt == attempts:
@@ -930,6 +932,7 @@ def _ocr_page_runner(cfg: CaptureConfig, pdf_path: Path | None):
                 mode=cfg.datalab_mode,
                 spend=spend,
                 assets_dir=assets_dir,
+                trim=cfg.pdf_trim,
             )
 
         return label, run, spend

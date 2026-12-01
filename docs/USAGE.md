@@ -115,6 +115,7 @@ Datalab 메모:
 | `aladin_app` | 알라딘 ebook 앱 | pagedown / sendinput | 2 @ 중앙 | top 0.010, fill_top 0.026, bottom 0.045 |
 | `aladin_web` | 알라딘 웹 뷰어 (Chrome, 리플로우 책) | **wheeldown** (휠 1칸) / pyautogui | 0 (본문 클릭은 메뉴 토글) | top 0.058, bottom 0.040 |
 | `aladin_pdf` | 알라딘 웹 뷰어 (Chrome, PDF형 책: 주소에 `/pdfViewer/`) | **click:0.965,0.527** (오른쪽 `›` 화살표 클릭) / pyautogui | 0 | 페이지만 남김: 좌우 0.054, top 0.155, bottom 0.098 (1294×2167 창, 107% 확대에서 측정) |
+| `aladin_web_pdf` | 알라딘 웹 뷰어 (Chrome, PDF형 책). `aladin_pdf`와 같은 뷰어를 다르게 다룬다 | **click** (캡처 영역의 `next_click_x_ratio` 0.97, `next_click_y_ratio` 0.5 지점 클릭. 메뉴가 닫힌 상태에서 오른쪽 여백) / pyautogui | 0 | top 0.058, bottom 0.040 (`aladin_web`과 같음. 브라우저 UI만 자름) |
 | `rdp_full` | 원격 데스크톱(mstsc) 창 안의 리더 | right / sendinput | 0 (API 포그라운드) | 자동 윤곽 + fill_left 0.01, fill_bottom 0.05 |
 
 프로필별 실기 검증 여부는 [CONTEXT §2](CONTEXT.md).
@@ -192,7 +193,7 @@ python -m ebook_capture run --config default_config.jsonc --reader kindle_app --
 | 옵션 | 의미 |
 |------|------|
 | `--images` / `--pdf` / `--text` | 출력 타입 (하나만) |
-| `--next-key` | 넘김 키. `pagedown`·`right` 등 키 이름, `wheeldown`/`wheelup`(캡처 영역 중앙에서 휠 1칸), 또는 `click:X,Y`(캡처 영역의 가로 X·세로 Y 비율 위치를 클릭; 화면의 다음 쪽 화살표를 누르는 뷰어용) |
+| `--next-key` | 넘김 키. `pagedown`·`right` 등 키 이름, `wheeldown`/`wheelup`(캡처 영역 중앙에서 휠 1칸), `click:X,Y`(캡처 영역의 가로 X·세로 Y 비율 위치를 클릭), 또는 `click`(설정의 `next_click_x_ratio`, `next_click_y_ratio` 지점을 클릭). 클릭은 키·휠을 모두 무시하는 웹 뷰어용 |
 | `--output images\|pdf\|text` | 위와 동일 |
 | `--style full\|prose\|raw` | Markdown 스타일 (`--text`) |
 | `-y`, `--yes` | 확인 생략 |

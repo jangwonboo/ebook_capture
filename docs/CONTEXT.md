@@ -28,6 +28,7 @@
 | `rdp_full` | ✅ | 2026-10 네 권(320·505·823·243쪽). 포커스 이탈 재시도, 부분 영역, 자동 윤곽 실측 |
 | `aladin_web` | ✅ | 2026-11-24 비트겐슈타인 233쪽 전권. 휠 넘김 |
 | `aladin_pdf` | 🔶 | 2026-11-25 디자인 심리 108에서 3쪽 시험 캡처 통과(화살표 클릭 넘김, trim 확인). 전권은 아직 |
+| `aladin_web_pdf` | ✅ | 2026-11-25 스마트스토어+쿠팡 354쪽 전권(오른쪽 여백 클릭 넘김). `aladin_pdf`와 같은 뷰어 |
 | `aladin_app` | ❌ | 2026-11-17 재캡처 시도에서 첫 장 뒤 넘김 실패(HISTORY). SendInput 적합성 미확인 |
 | `kindle_cloud` | ❌ | 실기 미검증, `pdf_trim` 미측정 |
 
@@ -44,9 +45,9 @@
 
 ## 4. 저장소·작업 환경
 
-- 저장소: `https://github.com/jangwonboo/ebook_capture`. 메인 checkout `D:\projects\ebook_capture`(`main`), 이 작업은 worktree `D:\orca\ebook_capture\visual_ebook`(`visual_ebook` 브랜치). 브랜치 이름이 리더 저장소와 같지만 다른 것이다: 이 브랜치에는 파이프라인 변경(쪽 경계 복원, 문서 정리)이 있고 아직 `main`에 합치지 않았다
+- 저장소: `https://github.com/jangwonboo/ebook_capture`. 메인 checkout `D:\projects\ebook_capture`(`main`), 이 작업은 worktree `D:\orca\ebook_capture\visual_ebook`(`visual_ebook` 브랜치). 브랜치 이름이 리더 저장소와 같지만 다른 것이다: 2026-12-01에 `main`과 합쳤다
 - 저장소 루트가 곧 Python 패키지다. `D:\projects`에서 `python -m ebook_capture …`로 실행한다. venv는 uv로 만들고 pip는 없다
-- **메인 checkout에 커밋 안 된 변경이 있다**(2026-11-25 확인): `CONTEXT.md`, `core/datalab_ocr.py`, `core/section_normalize.py`. 이 브랜치에서 `CONTEXT.md`를 `docs/`로 옮겼으므로, 그쪽을 커밋하고 합칠 때 `CONTEXT.md` 내용은 손으로 옮겨 적어야 한다
+- 메인 checkout에 추적되지 않은 파일이 있다(2026-12-01 확인): `tools/book_fixups/econ_nobel_restructure.py`, `tools/book_fixups/econ_nobel_titles.py`, `tmp/`, `.claude/`. 이 브랜치와는 겹치지 않는다
 - Git Bash에서 Windows 경로는 따옴표로 감싸거나 슬래시로 쓴다(`D:\ebook` → `D:ebook` 사고 기록 있음)
 
 ---
@@ -69,14 +70,15 @@
    ```
 
    성공 기준: 매 키 `DEBUG_KEY_EFFECT … (page moved)`, 이미지에 툴바·화살표 없음. 실패하면 ARCHITECTURE §12.12 진단 절차. 통과하면 `pdf_trim`을 측정해 프로필에 넣고, `aladin_app` `target_window_title`을 확정
+5. **알라딘 PDF형 뷰어 프로필 하나로 정리**: `aladin_web_pdf`(전권 검증)와 `aladin_pdf`(3쪽 시험, 쪽만 남기는 trim)가 같은 뷰어를 다룬다. 넘김 방식과 trim 중 무엇을 남길지 정하고 하나를 지운다
 
 ### 보류·선택
 
-5. 알라딘 웹 뷰어가 주입 키를 무시하는 원인(물리 키보드는 됨). 휠로 우회 중이라 급하지 않음
-6. 남은 조립 흠: 그림 제목이 본문 중간에 큰 글자로 선 경우 `###`로 남음(권력중독 2건), 차례 쪽 `03 부`/`04 부`가 `###`(마스터링 트랜스포머), 파이프 표 셀의 `\|` 이스케이프가 수식 안에도 들어감
-7. GUI: Reader 콤보가 새 필드(`focus_click_settle_sec`, focus ratio, settle 계열)를 반영하는지, resume 토글
-8. `pipeline.py` mock 테스트, Windows CI
-9. 예전 스모크 폴더 정리: `E:\ebook\kindle_verify_*`
+6. 알라딘 웹 뷰어가 주입 키를 무시하는 원인(물리 키보드는 됨). 휠로 우회 중이라 급하지 않음
+7. 남은 조립 흠: 그림 제목이 본문 중간에 큰 글자로 선 경우 `###`로 남음(권력중독 2건), 차례 쪽 `03 부`/`04 부`가 `###`(마스터링 트랜스포머), 파이프 표 셀의 `\|` 이스케이프가 수식 안에도 들어감
+8. GUI: Reader 콤보가 새 필드(`focus_click_settle_sec`, focus ratio, settle 계열)를 반영하는지, resume 토글
+9. `pipeline.py` mock 테스트, Windows CI
+10. 예전 스모크 폴더 정리: `E:\ebook\kindle_verify_*`
 
 ---
 

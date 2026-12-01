@@ -145,6 +145,13 @@ python -m ebook_capture run --config default_config.jsonc --reader kindle_app --
 - 첫 실행에서 6쪽(77, 98, 132, 179, 201, 203)이 `Expecting ',' delimiter` JSON 파싱 오류로 실패. 모델이 본문의 큰따옴표를 이스케이프 없이 JSON 문자열 안에 그대로 넣은 것이 원인이고, 98·132쪽은 재시도해도 같은 위치에서 반복됐다.
 - 조치: `google_ocr._extract_json_object`에 마지막 단계 복구(`_repair_json_strings`: 문자열 안의 맨 큰따옴표·원시 줄바꿈 이스케이프)를 넣고, `anthropic_ocr`는 `JSONDecodeError`도 재시도 대상으로 바꿨다. 회귀 테스트 `test_extract_json_object_repairs_bare_quotes_and_newlines`. 그 뒤 `--text` 재실행으로 남은 쪽이 모두 통과했다.
 
+### Datalab 재OCR (2026-11-24 20:50)
+
+- 명령: `--text --ocr-engine datalab --ocr-workers 6 --force-phase ocr`. 233쪽 중 51쪽이 429로 실패해 `--ocr-workers 1`로 재개. 주의: 실패한 쪽의 이전 엔진 `.ocr.json`이 남아 있으면 resume이 "Nothing to do"로 끝나므로 그 쪽 파일을 지우고 재개해야 한다.
+- Claude Vision 결과 보관: `비트겐슈타인_anthropic.md`, `비트겐슈타인_anthropic_ocr.txt`, `tmp_anthropic_ocr/`.
+- 첫 조립은 장 1개(h2 2, h3 51)로 잘못 묶였다. 원인 2가지: (1) 장 표지 페이지 맨 앞에 Chrome 탭 텍스트·러닝헤드가 `header`로 붙어 `leading_titles`가 제목 수집을 시작도 못 함, (2) 4장은 "4장" 라벨이 SectionHeader가 아닌 Text 블록이라 본문으로 떨어지고, 라벨과 제목 사이 장식 그림(Picture) 때문에 "라벨 다음 제목" 규칙도 안 걸림.
+- 조치: `section_normalize.leading_titles`가 앞쪽 `header`/`page_number`(섹션 번호 제외)를 건너뜀. `datalab_ocr`: 페이지 첫 내용이 "N장" Text이면 title로 승격, 라벨→제목 판정과 `_demote_stray_chapter_labels`가 사이의 figure를 건너뜀(`_follows_chapter_label`). `rebuild_page_structure`로 전 쪽 재구성 후 `assemble_markdown` 재실행 → 장 6개(h2 7, h3 43). 재OCR 비용 0.
+
 ## 2026-11-25 웹 리더, 쪽 경계 복원, 저장소 정리
 
 - 웹 리더 `reader/`를 추가했다. 목차 트리 + 장 단위 본문, 하이라이트·메모·태그, 책 폴더의 `<책>.notes.json` 저장, 선택한 문장에 대한 Claude 문답(브라우저가 API를 직접 호출, 키는 설정에서 입력, 기본 Claude Sonnet 5.5). 상세는 [reader/SPEC.md](../reader/SPEC.md).
@@ -160,6 +167,15 @@ python -m ebook_capture run --config default_config.jsonc --reader kindle_app --
 - `next_key`에 `click:X,Y` 의사 키를 추가하고 `aladin_pdf` 프로필을 만들었다. 메뉴는 모두 페이지 밖이라 고정 `pdf_trim`(좌우 0.054, top 0.155, bottom 0.098; 1294x2167 창, 107% 확대)으로 자른다. `pdf_auto_crop`은 회색 페이지와 흰 배경의 차이가 작아 화면 전체를 돌려줬다.
 - 3쪽 시험 캡처 통과: 쪽 간 변화량 26.7 / 5.0, 잘린 페이지에 메뉴 없음. 두 번째 넘김의 `DEBUG_KEY_EFFECT`는 렌더 전에 재서 0.01로 나왔지만 저장된 장은 달랐다.
 - 진단 중 `inspect`를 돌렸더니 Chrome 창을 주 모니터 (0,0)으로 옮겼다(`inspect`는 fit을 실제로 적용한다). 원래 위치(802, -2160, 1294x2167)로 되돌렸다. `inspect`는 창을 옮기므로 캡처 직전 진단에 쓰지 말 것.
+
+## 2026-11-25 알라딘 웹 뷰어 PDF 책 캡처 (스마트스토어+쿠팡, `aladin_web_pdf`)
+
+- 대상: Chrome `webviewer.ebook.aladin.co.kr/pdfViewer/...` (ePub 뷰어와 다른 뷰어). 책: 스마트스토어+쿠팡, 354쪽. 출력 `D:\ebook\스마트스토어+쿠팡\스마트스토어+쿠팡.pdf`.
+- 넘김: 키보드·휠 모두 무시. **메뉴가 닫힌 상태에서 오른쪽 여백(0.97, 0.5) 클릭**이 한 쪽 넘김, 왼쪽 여백(0.03, 0.5)이 이전 쪽. 본문을 클릭하면 메뉴가 열리고, 메뉴가 열린 채 클릭하면 하단 슬라이더를 건드려 임의 쪽으로 튄다(탐색 중 120→133→14 경험). 캡처 루프는 본문을 클릭하지 않으므로 안전.
+- 조치: `next_key="click"` 의사 키 + `next_click_x_ratio`/`next_click_y_ratio` 설정(`windows_util._deliver_click_to_rect`), 프로필 `aladin_web_pdf`(클릭 넘김, 포커스 클릭 0, 브라우저 여백은 aladin_web과 동일), GUI 콤보 "Click (next zone)".
+- 검증: 354쪽 캡처, 1/100/200/354쪽 뷰어 카운터 순서 일치.
+- 책 영역 크롭: `pdf_auto_crop`은 흰 뷰어 배경 위 흰 페이지라 좌우 윤곽을 못 잡고(left 0 / right 1.0) 프로필 `pdf_trim`까지 덮어써 Chrome 바가 되살아남 → 쓰지 말 것. 표지 PNG(1278x2159)에서 페이지 상자를 직접 측정: x 70~1207, y 363~1917 → `pdf_trim` left/right 0.054, top 0.167, bottom 0.111. 프로필이 책 config의 `pdf_trim`을 덮어쓰므로 **reader_profile 없는** 책 config(`tmp/ss_book_config.json`)로 `--force-phase pdf --no-pdf-auto-crop` 재조립. 결과 1140x1558, 본문만 남음.
+- 주의: `--force-phase pdf` 재조립에도 `--pages N`(또는 config `n_pages`)이 필요하다. 빠뜨리면 기본 1쪽만 조립해 PDF가 1쪽짜리로 덮인다(한 번 겪음).
 
 ## 2026-11-25 리더 편집 모드 PoC A (Vditor 4.0.1)
 
@@ -262,6 +278,14 @@ python -m ebook_capture run --config default_config.jsonc --reader kindle_app --
 - 책갈피 387개를 0.1초에 쪽 번호로 풀었다. 계층, 쪽으로 이동, 지금 쪽이 속한 항목 찾기를 확인했다.
 - 글자 선택에서 얻은 사각형을 다시 그리면 글자 줄에 정확히 겹친다.
 
+## 2026-11-29 조립본 후처리: 중복 쪽·오버레이 누락·표제지 이미지
+
+- 대상: `D:\ebook\싸움의교양`, `D:\ebook\죽음리허설` (알라딘 ePub 뷰어 캡처, Datalab OCR 조립본). 스크립트는 세션 스크래치(`fix_books.py`, `apply_full_pages.py`)에만 있고 저장소에는 `core/page_layout.py`만 들어갔다.
+- 중복: 같은 쪽이 두 번 캡처된 구간(장 표제지·PART 표지·출판사 인사말)이 조립본에 두 번 들어감. 이미지 파일명이 달라도 본문 블록 열이 같으면(유사도 0.85) 뒤쪽을 지움. 싸움 123블록, 죽음 67블록.
+- 누락: 뷰어 메뉴가 열린 채 캡처된 쪽(OCR 텍스트에 `[HEADER]`로 시작, 싸움 32쪽·죽음 46쪽)은 조립 때 통째로 빠졌다. `_ocr.txt`에서 메뉴 글자(책장·목차·검색·설정·이전·N / N·온도)를 걷어내고 앞뒤 쪽 사이에 끼워 복원. 조립 코드가 header 블록 선두 쪽을 버리는 원인은 아직 손대지 않았다.
+- 계층: PART → `##`, 그 아래 제목 `###`, INSIGHT/리허설 상자 `####`. 목차는 `##` 기준으로 재생성(쪽 번호는 `_ocr.txt`에서 역추적).
+- 표제지: 글보다 그림이 압도적인 쪽(표지, PART 표지, 장 표제지)은 쪽 전체 이미지를 넣고 아래에 글만 둔다. 파이프라인은 `core/page_layout.py`(`datalab_ocr.chunks_to_page_structure`가 호출): 텍스트 블록 면적 ≤ 15% 이고 (그림 블록 ≥ 50% 또는 비백색 픽셀 ≥ 45%). 장 표제지는 Datalab이 장식만 Picture로 자르고 어두운 배경은 블록으로 안 잡으므로 픽셀 기준이 필요했다(실측: 본문 쪽 0.06~0.11, 표제지 0.58~0.60, 캡처에 뷰어 흰 여백 포함). 기존 두 책은 `.ocr.json`이 없어 PDF 쪽 픽셀 + OCR 글자 수(중앙값 대비 80%/50%)로 판정해 싸움 30쪽·죽음 31쪽에 `assets/page_NNNN.jpg`를 넣었다.
+
 ## 2026-12-01 웹 리더를 별도 저장소로 분리
 
 - `reader/` 폴더를 이 저장소에서 지웠다. 리더는 `visual_ebook` 저장소(`github.com/jangwonboo/visual_ebook`, 비공개)에서만 개발한다. 그 저장소는 2026-11-29부터 `git subtree push`로 `reader/`를 받아 왔고 Vercel에 연결되어 있다.
@@ -269,3 +293,10 @@ python -m ebook_capture run --config default_config.jsonc --reader kindle_app --
 - README, ARCHITECTURE, USAGE, CONTEXT에서 `reader/`를 가리키던 곳을 리더 저장소 안내로 바꿨다. CONTEXT의 리더 할 일 3건은 뺐다(리더의 `SPEC.md`에 있다).
 - `.gitignore`는 `reader/` 전체를 무시한다. 예전 checkout에 남은 책과 개인 설정(`config.local.js`)이 이 공개 저장소에 올라가지 않게 하려는 것이다.
 - 이력은 다시 쓰지 않았다. 지난 커밋에는 `reader/`가 그대로 있다.
+
+## 2026-12-01 `main`과 합치기
+
+- `visual_ebook` 브랜치(쪽 경계 복원, 문서의 `docs/` 정리, 리더 제거)와 `main`(쪽 전체 이미지 `page_layout`, `tools/book_fixups`, 세션 기록)을 합쳤다. 2026-11-25에 갈라진 뒤 양쪽이 알라딘 PDF형 뷰어의 "클릭으로 쪽 넘김"을 따로 만들어 7개 파일이 충돌했다.
+- 어느 쪽도 버리지 않았다. 넘김 키는 `click:X,Y`(위치가 키 안에)와 `click`(위치가 `next_click_x_ratio`·`next_click_y_ratio`에) 둘 다 되고, `windows_util.click_point()`가 한 곳에서 위치를 정한다.
+- 프로필도 둘 다 남겼다. `aladin_web_pdf`(`main`)는 메뉴를 닫은 채 오른쪽 여백을 누르고 브라우저 UI만 자른다. 354쪽 전권을 캡처했다. `aladin_pdf`(브랜치)는 메뉴를 띄운 채 `›` 화살표를 누르고 쪽만 남기게 자른다. 3쪽 시험만 했다. 같은 뷰어를 다루므로 하나로 정리할 일이 남았다(CONTEXT §5).
+- `main`이 `CONTEXT.md`와 `USAGE.md`에 덧붙인 내용은 이 브랜치의 문서 구조로 옮겼다: 실행 기록 3건은 이 파일의 날짜 자리에, 조립 규칙 "그림이 대부분인 쪽"은 ARCHITECTURE의 조립 표에, 프로필과 `--next-key` 설명은 USAGE에.

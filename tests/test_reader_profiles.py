@@ -215,3 +215,13 @@ def test_aladin_pdf_profile_turns_pages_with_arrow_click() -> None:
     assert (trim.left, trim.right, trim.top, trim.bottom) == (0.054, 0.054, 0.155, 0.098)
     # The right-edge arrow must lie outside the kept page area.
     assert 0.965 > 1.0 - trim.right
+
+
+def test_aladin_web_pdf_profile_turns_pages_with_click() -> None:
+    """The Aladin PDF web viewer ignores keys and the wheel (2026-11-25, Chrome)."""
+    cfg = CaptureConfig(title="t", base_dir="/x")
+    apply_reader_profile(cfg, "aladin_web_pdf")
+    assert cfg.next_key == "click"
+    assert (cfg.next_click_x_ratio, cfg.next_click_y_ratio) == (0.97, 0.5)
+    assert cfg.reader_focus_clicks == 0
+    assert cfg.pdf_trim.top == 0.058 and cfg.pdf_trim.bottom == 0.04

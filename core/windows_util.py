@@ -311,6 +311,28 @@ def click_point_for_key(key: str) -> tuple[float, float] | None:
     return x, y
 
 
+def is_click_key(key: str) -> bool:
+    """True for ``click`` (ratios come from the config) and for ``click:X,Y`` (ratios in the key)."""
+    text = str(key or "").strip().lower()
+    return text == "click" or click_point_for_key(text) is not None
+
+
+def click_point(
+    key: str, x_ratio: float = 0.97, y_ratio: float = 0.5
+) -> tuple[float, float] | None:
+    """Where a click page turn clicks, as ratios of the capture rect; None when ``key`` is not one.
+
+    ``click:X,Y`` carries its own point. Plain ``click`` uses ``x_ratio`` / ``y_ratio``
+    (``next_click_x_ratio`` / ``next_click_y_ratio`` of the config), clamped to 0..1.
+    """
+    explicit = click_point_for_key(key)
+    if explicit is not None:
+        return explicit
+    if str(key or "").strip().lower() == "click":
+        return max(0.0, min(float(x_ratio), 1.0)), max(0.0, min(float(y_ratio), 1.0))
+    return None
+
+
 def _deliver_click_to_rect(
     capture_rect: tuple[int, int, int, int], point: tuple[float, float]
 ) -> tuple[bool, str]:
@@ -654,8 +676,14 @@ def send_page_turn_key(
     capture_rect: tuple[int, int, int, int] | None = None,
     reader_focus_clicks: int = 2,
     key_delivery: str = "auto",
+    click_x_ratio: float = 0.97,
+    click_y_ratio: float = 0.5,
 ) -> tuple[bool, str]:
     """Activate window, optional focus clicks, then send ``key``.
+
+    ``key`` may be ``click``: one left click at (``click_x_ratio``,
+    ``click_y_ratio``) of ``capture_rect`` (web readers that page on a tap in
+    the right page zone, e.g. the Aladin PDF viewer).
 
     ``key`` may also be ``wheeldown`` / ``wheelup``: one mouse-wheel notch over
     the centre of ``capture_rect`` instead of a keystroke. Browser readers that
@@ -666,9 +694,9 @@ def send_page_turn_key(
     if sys.platform != "win32":
         return False, "not Windows"
     wheel_notches = wheel_notches_for_key(key)
-    click_point = None if wheel_notches else click_point_for_key(key)
-    vk = None if (wheel_notches or click_point) else _vk_for_key(key)
-    if vk is None and not wheel_notches and click_point is None:
+    click_point_ = None if wheel_notches else click_point(key, click_x_ratio, click_y_ratio)
+    vk = None if (wheel_notches or click_point_) else _vk_for_key(key)
+    if vk is None and not wheel_notches and click_point_ is None:
         return False, f"unknown key {key!r}"
 
     try:
@@ -702,10 +730,10 @@ def send_page_turn_key(
 
     time.sleep(0.08)
     key_name = str(key).strip().lower()
-    if click_point is not None:
+    if click_point_ is not None:
         if capture_rect is None:
             return False, "click page turn needs capture_rect"
-        ok, via = _deliver_click_to_rect(capture_rect, click_point)
+        ok, via = _deliver_click_to_rect(capture_rect, click_point_)
         parts = [
             f"top=0x{top_hwnd:x}",
             f"foreground={foreground_window_title()!r}",

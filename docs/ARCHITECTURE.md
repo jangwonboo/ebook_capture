@@ -20,7 +20,7 @@ Windows에서 전자책 리더(앱/웹/원격 데스크톱) 화면을 연속 캡
 
 - 영역: `manual` | `window_full` | `window_left_third` | `window_right_third` | `screen_left_third`, 창 안 부분 영역(`window_subrect`)
 - 시작 시 창 resize/포커스는 옵션 (`fit_on_start`, `start_focus_clicks`, `capture_scale`; 기본 끔)
-- 페이지 넘김: `next_key`(키 이름, `wheeldown`/`wheelup`, 또는 `click:X,Y` = 캡처 영역 비율 위치 클릭) + `key_delivery` (SendInput / PostMessage / PyAutoGUI / auto)
+- 페이지 넘김: `next_key`(키 이름, `wheeldown`/`wheelup`, `click:X,Y` = 캡처 영역 비율 위치 클릭, 또는 `click` = `next_click_x_ratio`·`next_click_y_ratio` 위치 클릭) + `key_delivery` (SendInput / PostMessage / PyAutoGUI / auto)
 - 포커스: 시작 1회(`start_focus_clicks`)와 **캡처 직전** 매 페이지(`reader_focus_clicks`) 분리. 클릭 위치 `reader_focus_x_ratio`/`_y_ratio`, 클릭 후 포인터를 캡처 밖으로 빼고 `focus_click_settle_sec` 대기
 - 안정화: 연속 두 장이 같아질 때까지 재촬영(`settle_stable_sec`/`settle_max_sec`), 화면이 안 바뀌면 재포그라운드 + 키 재전송(`page_turn_retries`)
 - 책 끝 감지: 회색 썸네일 평균 차이 ≤ `stop_repeat_tolerance`(기본 0.3)가 반복되면 끝
@@ -132,6 +132,7 @@ core/
   llm_proofread.py           Claude OCR 오인 교정 (--proofread)
   text_reflow.py             쪽 안 줄바꿈 정리
   seam_repair.py             쪽 경계 띄어쓰기 판단, 두 줄 제목 병합
+  page_layout.py             그림이 대부분인 쪽 판정(쪽 전체 이미지로 남김)
   paragraph_merge.py         쪽 안·쪽 경계 문단 병합, 코드 블록 병합
   section_normalize.py       절 번호·제목 등급 정리
   book_structure.py          장 경계 감지, 목차
@@ -267,6 +268,7 @@ Datalab의 유형 블록(SectionHeader / Text / Caption / Footnote / Table / Equ
 | 수식(별행) | `$$`를 앞뒤 별도 줄에 둔 블록(Typora는 한 줄짜리 `$$…$$`를 렌더하지 않음). `\begin{aligned}`의 `\\` 행 구분마다 줄바꿈 |
 | 수식(본문 속) | `$ … $`. Typora는 환경설정 > Markdown > "인라인 수식"을 켜야 함 |
 | 그림 | `<output_dir>/assets/<sha1 16자리>.jpg\|png`에 저장하고 `![그림](assets/…)`로 참조. 64px 미만 장식 이미지는 버림. 캡션은 그림 앞 이탤릭 줄, 앞의 장식 기호(`♥ ▼`) 제거 |
+| 그림이 대부분인 쪽(표지·PART/장 표제지) | 쪽 전체를 `assets/page_NNNN.jpg`로 저장하고 `![p.N](assets/page_NNNN.jpg)` 다음에 그 쪽의 OCR 글만 둠(그 쪽의 그림 조각은 넣지 않음). 판정(`core/page_layout.py`): 텍스트 블록 면적이 쪽의 15% 이하이고, 그림 블록 면적이 50% 이상이거나 흰색이 아닌 픽셀이 45% 이상(어두운 표제지는 그림 블록으로 안 잡히므로). 캡처 PNG는 `pdf_trim`으로 브라우저 UI를 잘라낸 뒤 저장, `--input-pdf`는 PyMuPDF로 150dpi 렌더. `.ocr.json`에 `full_page_image`와 `layout`(text/figure/ink 비율)이 남고, 재조립은 이를 그대로 씀 |
 | 표 | 행·열이 고른 표는 파이프 표, 병합 셀이 있으면 HTML `<table>` 유지(셀 안 `<math>`는 `$…$`). 파이프 표 셀의 `\|`는 이스케이프되어 수식 안에도 들어감 |
 | 코드 | ` ``` ` 펜스. `<pre>`로 감싼 Text도 코드. 쪽 경계나 줄 묶음으로 쪼개진 코드는 사이에 러닝 헤더·쪽 번호·각주만 있으면 하나로 이음(들여쓰기는 OCR 그대로) |
 | 절 번호 제목 | `4.3 제목` → `###`, `4.3.1 …` → `####`. 번호만 러닝 헤더로 떨어진 경우(`4.8` + 다음 제목) 붙여서 복원 |

@@ -18,3 +18,7 @@ reader/
 
 # Vercel project link (local)
 .vercel/
+
+# Session transcripts and their scratch files stay local: they hold the text of captured books
+# and personal details, and this repository is public.
+sessions/

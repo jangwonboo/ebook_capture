@@ -12,12 +12,9 @@ certs/
 # scratch output at the repo root (tests/fixtures/**/tmp stays tracked)
 /tmp/
 
-# reader library: captured books stay local, only the folder README is tracked
-reader/library/*
-!reader/library/README.md
-
-# reader: personal defaults (mail addresses), local only
-reader/config.local.js
+# The web reader moved to its own repository (visual_ebook) on 2026-12-01. A checkout may still hold
+# a local reader/ folder with captured books and personal settings; none of it belongs in this repository.
+reader/
 
 # Vercel project link (local)
 .vercel/

@@ -1,6 +1,6 @@
 # ebook_capture
 
-전자책 리더 화면을 연속 캡처해 **PNG**, **이미지 PDF**, **OCR Markdown**을 만들고, 만든 Markdown을 웹 리더 **Markdown Reader**로 읽는 도구입니다. 캡처는 CLI와 PyQt5 GUI, 리더는 설치 없는 브라우저 앱입니다.
+전자책 리더 화면을 연속 캡처해 **PNG**, **이미지 PDF**, **OCR Markdown**을 만드는 도구입니다. CLI와 PyQt5 GUI로 씁니다. 만든 Markdown을 읽는 웹 리더 **Markdown Reader**는 별도 저장소 `visual_ebook`에 있습니다.
 
 ## 문서
 
@@ -10,8 +10,6 @@
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 개발자 | 요구사항, 구조, 단계별 규칙(Markdown 조립 포함), 발견한 문제·해결책 |
 | [docs/CONTEXT.md](docs/CONTEXT.md) | 다음 세션 | 지금 상태, 검증 현황, 할 일 |
 | [docs/HISTORY.md](docs/HISTORY.md) | 기록 | 날짜별 실행 기록 |
-| [reader/README.md](reader/README.md) | 리더 사용자 | 웹 리더 사용법 |
-| [reader/SPEC.md](reader/SPEC.md) | 리더 개발자 | 웹 리더 기획·스펙·결정 사항·남은 일 |
 
 ## 빠른 시작
 
@@ -33,7 +31,7 @@ python -m ebook_capture run --title "My Book" --base-dir D:/ebook --text --ocr-e
 | `--pdf` (기본) | PNG + `{title}.pdf` |
 | `--text` | `*.ocr.json` + `{title}.md` |
 
-웹 리더: `reader/index.html`을 Chrome에서 열고 "폴더 열기"로 책 폴더를 고릅니다.
+만든 책은 웹 리더로 읽습니다. 리더는 `visual_ebook` 저장소(`github.com/jangwonboo/visual_ebook`, 비공개)에 있고, 그 `index.html`을 Chrome에서 열어 "폴더 열기"로 책 폴더를 고릅니다.
 
 OCR에는 `.env`에 키가 필요합니다(`.env.example` 참고): Gemini `GOOGLE_API_KEY`, Claude `ANTHROPIC_API_KEY`, Datalab `DATALAB_API_KEY`. 리더의 AI 문답 키는 리더 설정에서 따로 넣습니다.
 
@@ -52,7 +50,6 @@ reader_profiles.jsonc          전자책 뷰어별 동작 (키, 클릭, delay, p
 ocr_typos.txt                  OCR 오타 사전 (공통)
 .env.example                   API 키 예시
 
-reader/                        웹 리더 Markdown Reader (index.html, app.js, notes.js, styles.css, 문서)
 docs/                          USAGE · ARCHITECTURE · CONTEXT · HISTORY
 
 pyproject.toml, uv.lock, requirements.txt

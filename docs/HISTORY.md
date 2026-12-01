@@ -261,3 +261,11 @@ python -m ebook_capture run --config default_config.jsonc --reader kindle_app --
 - 206MB 캡처 PDF가 1.2초에 열리고 쪽당 0.05초. 캡처 PDF는 구조상 열 때 전체를 읽는다. 751MB 스캔본은 8MB만 읽고 열리지만 쪽당 0.4–2.4초로 느리다.
 - 책갈피 387개를 0.1초에 쪽 번호로 풀었다. 계층, 쪽으로 이동, 지금 쪽이 속한 항목 찾기를 확인했다.
 - 글자 선택에서 얻은 사각형을 다시 그리면 글자 줄에 정확히 겹친다.
+
+## 2026-12-01 웹 리더를 별도 저장소로 분리
+
+- `reader/` 폴더를 이 저장소에서 지웠다. 리더는 `visual_ebook` 저장소(`github.com/jangwonboo/visual_ebook`, 비공개)에서만 개발한다. 그 저장소는 2026-11-29부터 `git subtree push`로 `reader/`를 받아 왔고 Vercel에 연결되어 있다.
+- 이 파일의 리더 항목(2026-11-25 ~ 11-29)은 기록으로 남겨 두고, 같은 내용을 리더 저장소의 `HISTORY.md`에도 옮겼다. 이후의 리더 기록은 그쪽에만 쓴다.
+- README, ARCHITECTURE, USAGE, CONTEXT에서 `reader/`를 가리키던 곳을 리더 저장소 안내로 바꿨다. CONTEXT의 리더 할 일 3건은 뺐다(리더의 `SPEC.md`에 있다).
+- `.gitignore`는 `reader/` 전체를 무시한다. 예전 checkout에 남은 책과 개인 설정(`config.local.js`)이 이 공개 저장소에 올라가지 않게 하려는 것이다.
+- 이력은 다시 쓰지 않았다. 지난 커밋에는 `reader/`가 그대로 있다.

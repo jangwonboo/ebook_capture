@@ -21,7 +21,7 @@ ebook-capture run [options]
 
 `--text`는 OCR과 Markdown 조립까지 한 번에 합니다.  
 소스 우선순위: `--input-pdf`(명시) → 이미 있는 PNG → 책 폴더의 PDF → (없으면) 화면 캡처.  
-만든 Markdown은 웹 리더로 읽습니다: [reader/README.md](../reader/README.md).
+만든 Markdown은 웹 리더로 읽습니다: `visual_ebook` 저장소(`github.com/jangwonboo/visual_ebook`, 비공개)의 `README.md`.
 
 ---
 

@@ -6,7 +6,7 @@
 
 ## 1. 목적 · 범위
 
-Windows에서 전자책 리더(앱/웹/원격 데스크톱) 화면을 연속 캡처해 **PNG**, **이미지 PDF**, 또는 **OCR → Markdown**을 만든다. 만든 Markdown은 같은 저장소의 웹 리더(`reader/`, [reader/SPEC.md](../reader/SPEC.md))로 읽는다.
+Windows에서 전자책 리더(앱/웹/원격 데스크톱) 화면을 연속 캡처해 **PNG**, **이미지 PDF**, 또는 **OCR → Markdown**을 만든다. 만든 Markdown은 웹 리더로 읽는다. 리더는 별도 저장소 `visual_ebook`에 있고(2026-12-01 분리), 이 저장소와는 책 폴더의 형식(`{title}.md`, `assets/`)으로만 이어진다.
 
 - 지원 환경: Windows, RDP/DPI/다중 모니터, 사내망 SSL(프록시 CA)
 - OCR 엔진: Google Gemini, Anthropic Claude Vision, Datalab(호스팅 Marker)
@@ -95,7 +95,7 @@ flowchart LR
   JR --> PL
   JR --> AM
   R --> RP
-  AM --> MD[".md"] --> W["reader/ (웹 리더)"]
+  AM --> MD[".md"] --> W["웹 리더 (visual_ebook 저장소)"]
 ```
 
 ### 레이어
@@ -142,7 +142,6 @@ gui/
   app.py                     Dialog ↔ CaptureConfig ↔ QProcess
   ui_capture.py, theme.py, snipping.py
 assets/                      OCR 프롬프트, 언어 CSV, Qt UI
-reader/                      웹 리더 (reader/README.md)
 tests/                       pytest, fixtures/sample_book
 ```
 
@@ -224,7 +223,7 @@ Phase 파생:
 5. **manifest + 파일 검증** — resume 시 상태만 믿지 않음
 6. **캡처 / OCR / PDF / 조립 분리** — OCR 실패가 PNG를 망가뜨리지 않고, 조립 규칙만 바뀌면 재OCR 없이 다시 조립
 7. **리더 차이는 프로필로** — 코드 분기 대신 `reader_profiles.jsonc`
-8. **OCR 교정은 파이프라인에서** — 리더(`reader/`)는 읽기만 한다. 리더에 있는 쪽 경계 복원은 이미 만든 Markdown을 위한 보조 장치
+8. **OCR 교정은 파이프라인에서** — 웹 리더(`visual_ebook` 저장소)는 읽기만 한다. 리더에 있는 쪽 경계 복원은 이미 만든 Markdown을 위한 보조 장치
 
 ---
 
@@ -336,7 +335,7 @@ pytest            # 또는 run_tests.cmd
 | `docs/ARCHITECTURE.md` (이 파일) | 요구사항, 구조, 단계별 규칙, 문제·해결책 |
 | `docs/CONTEXT.md` | 지금 상태, 검증 현황, 할 일, 다음 세션 주의 |
 | `docs/HISTORY.md` | 날짜별 실행 기록 (추가만) |
-| `reader/README.md`, `reader/SPEC.md` | 웹 리더 사용법, 기획·구현 스펙 |
+| `visual_ebook` 저장소의 `README.md`, `SPEC.md` | 웹 리더 사용법, 기획·구현 스펙 |
 
 ---
 

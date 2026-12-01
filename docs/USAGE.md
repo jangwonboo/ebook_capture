@@ -114,8 +114,7 @@ Datalab 메모:
 | `kindle_cloud` | Kindle Cloud Reader (브라우저) | right / pyautogui | 2 @ 중앙 | 없음 (미측정) |
 | `aladin_app` | 알라딘 ebook 앱 | pagedown / sendinput | 2 @ 중앙 | top 0.010, fill_top 0.026, bottom 0.045 |
 | `aladin_web` | 알라딘 웹 뷰어 (Chrome, 리플로우 책) | **wheeldown** (휠 1칸) / pyautogui | 0 (본문 클릭은 메뉴 토글) | top 0.058, bottom 0.040 |
-| `aladin_pdf` | 알라딘 웹 뷰어 (Chrome, PDF형 책: 주소에 `/pdfViewer/`) | **click:0.965,0.527** (오른쪽 `›` 화살표 클릭) / pyautogui | 0 | 페이지만 남김: 좌우 0.054, top 0.155, bottom 0.098 (1294×2167 창, 107% 확대에서 측정) |
-| `aladin_web_pdf` | 알라딘 웹 뷰어 (Chrome, PDF형 책). `aladin_pdf`와 같은 뷰어를 다르게 다룬다 | **click** (캡처 영역의 `next_click_x_ratio` 0.97, `next_click_y_ratio` 0.5 지점 클릭. 메뉴가 닫힌 상태에서 오른쪽 여백) / pyautogui | 0 | top 0.058, bottom 0.040 (`aladin_web`과 같음. 브라우저 UI만 자름) |
+| `aladin_web_pdf` | 알라딘 웹 뷰어 (Chrome, PDF형 책: 주소에 `/pdfViewer/`) | **click** (캡처 영역의 `next_click_x_ratio` 0.97, `next_click_y_ratio` 0.5 지점 클릭. 메뉴가 닫힌 상태에서 오른쪽 여백) / pyautogui | 0 | top 0.058, bottom 0.040 (`aladin_web`과 같음. 브라우저 UI만 자름) |
 | `rdp_full` | 원격 데스크톱(mstsc) 창 안의 리더 | right / sendinput | 0 (API 포그라운드) | 자동 윤곽 + fill_left 0.01, fill_bottom 0.05 |
 
 프로필별 실기 검증 여부는 [CONTEXT §2](CONTEXT.md).
@@ -176,7 +175,7 @@ python -m ebook_capture run --config default_config.jsonc --reader kindle_app --
 
 `DEBUG_KEY_EFFECT meandiff=... (page moved)`면 정상, `NO VISIBLE CHANGE`면 키가 리더에
 전달되지 않았거나 리더가 무시한 것입니다. 후자라면 `key_delivery`를 `pyautogui`로 바꿔
-보세요. 웹 뷰어가 키를 아예 무시하면 `--next-key wheeldown`(휠 1칸)을, 휠도 무시하면 화면의 다음 쪽 화살표 위치를 `--next-key click:X,Y`로 주세요(알라딘 PDF형 책은 `--reader aladin_pdf`). 캡처 중에는 다른 창을 클릭하지 마세요. 리더가 포그라운드에서 벗어나면 다시
+보세요. 웹 뷰어가 키를 아예 무시하면 `--next-key wheeldown`(휠 1칸)을, 휠도 무시하면 눌러서 넘길 위치를 `--next-key click:X,Y`로 주세요(알라딘 PDF형 책은 `--reader aladin_web_pdf`). 캡처 중에는 다른 창을 클릭하지 마세요. 리더가 포그라운드에서 벗어나면 다시
 활성화하는 과정에서 페이지 넘김이 한 번 빠질 수 있습니다.
 
 #### 첫 페이지가 로딩 화면으로 찍힐 때

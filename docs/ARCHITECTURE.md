@@ -411,7 +411,7 @@ pytest            # 또는 run_tests.cmd
 |--|--|
 | **증상** | `right`/`pagedown`/`space`를 pyautogui·SendInput 어느 쪽으로 보내도 meandiff 0. 본문 클릭은 메뉴 오버레이 토글 |
 | **해결** | `next_key=wheeldown`(캡처 영역 중앙에서 휠 1칸), `reader_focus_clicks=0`. 물리 키보드는 되는데 주입 키가 왜 막히는지는 미해결 |
-| **PDF형 책** | 주소가 `/pdfViewer/`인 책은 뷰어가 달라 휠도 무시한다. 본문 클릭은 메뉴를 띄우고 다시 눌러도 꺼지지 않는다. 오른쪽 가장자리 `›` 화살표 클릭으로 넘긴다(`aladin_pdf`: `next_key=click:0.965,0.527`, 메뉴가 숨어 첫 클릭이 메뉴만 띄울 때를 위해 `page_turn_retries=2`). 메뉴는 모두 페이지 밖이라 고정 `pdf_trim`으로 자른다. 회색·흰 페이지가 섞여 배경과 차이가 작아 `pdf_auto_crop`은 페이지를 못 찾는다 |
+| **PDF형 책** | 주소가 `/pdfViewer/`인 책은 뷰어가 달라 키와 휠을 모두 무시한다. 메뉴가 닫힌 상태에서 오른쪽 여백(0.97, 0.5)을 누르면 한 쪽 넘어간다(`aladin_web_pdf`: `next_key=click`, `next_click_x_ratio`·`next_click_y_ratio`). 본문을 누르면 메뉴가 열리고, 메뉴가 열린 채 누르면 넘어가지 않으므로 시작 전에 메뉴를 닫아 둔다. 흰 뷰어 배경 위 흰 페이지라 `pdf_auto_crop`은 좌우 윤곽을 못 잡고 프로필 `pdf_trim`까지 덮어쓴다. 쓰지 않는다 |
 
 ### 12.10 끝 감지가 안 걸리거나 너무 일찍 걸림
 

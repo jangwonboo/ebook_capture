@@ -300,3 +300,9 @@ python -m ebook_capture run --config default_config.jsonc --reader kindle_app --
 - 어느 쪽도 버리지 않았다. 넘김 키는 `click:X,Y`(위치가 키 안에)와 `click`(위치가 `next_click_x_ratio`·`next_click_y_ratio`에) 둘 다 되고, `windows_util.click_point()`가 한 곳에서 위치를 정한다.
 - 프로필도 둘 다 남겼다. `aladin_web_pdf`(`main`)는 메뉴를 닫은 채 오른쪽 여백을 누르고 브라우저 UI만 자른다. 354쪽 전권을 캡처했다. `aladin_pdf`(브랜치)는 메뉴를 띄운 채 `›` 화살표를 누르고 쪽만 남기게 자른다. 3쪽 시험만 했다. 같은 뷰어를 다루므로 하나로 정리할 일이 남았다(CONTEXT §5).
 - `main`이 `CONTEXT.md`와 `USAGE.md`에 덧붙인 내용은 이 브랜치의 문서 구조로 옮겼다: 실행 기록 3건은 이 파일의 날짜 자리에, 조립 규칙 "그림이 대부분인 쪽"은 ARCHITECTURE의 조립 표에, 프로필과 `--next-key` 설명은 USAGE에.
+
+## 2026-12-01 알라딘 PDF형 뷰어 프로필을 하나로, 세션 기록을 저장소에서 내림
+
+- 사용자 결정으로 `aladin_web_pdf`만 남기고 `aladin_pdf`를 지웠다(프로필, 설정 파일 항목, 테스트). 전권을 캡처해 본 쪽이 `aladin_web_pdf`다. `aladin_pdf`가 재 둔 값(화살표 0.965, 0.527, 쪽만 남기는 trim 좌우 0.054·top 0.155·bottom 0.098, 1294x2167 창 107% 확대)은 위 2026-11-25 항목에 남아 있다.
+- 넘김 키 `click:X,Y`는 남겼다. 지금 이 꼴을 쓰는 프로필은 없고, 명령줄에서 위치를 바로 줄 때 쓴다.
+- `sessions/`(세션 기록 1개와 스크래치 24개, 24MB)를 git에서 뺐다. 캡처한 책 두 권의 본문 사본과 세션 기록이 공개 저장소에 올라가 있었다. 파일은 `D:\projects\ebook_capture\sessions`에 그대로 두고 `.gitignore`에 넣었다. 지난 커밋(`1ccc5dd`)에는 아직 남아 있다.
